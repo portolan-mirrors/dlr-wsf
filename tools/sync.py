@@ -4,13 +4,15 @@ One run:
 
 1. Load the states the published catalog was built from (``--from-published``,
    as CI does: the bucket's ``sync/`` folder), or the local ``work/state/``.
-2. Re-list DLR's folders and HEAD every file (tools/upstream.py): about 17,000
-   requests, paced to DLR's rate limit. A new, replaced or removed file shows
-   up as a new ETag, a new name or a missing name.
+2. Re-list DLR's folders (tools/upstream.py) and HEAD the files whose listing
+   date moved, or every file with ``--full`` (about 17,000 requests, paced to
+   DLR's rate limit). A new, replaced or removed file shows up as a new ETag,
+   a new name or a missing name.
 3. Read the GeoTIFF header of each new or replaced file, then copy and hash
    it (tools/mirror_data.py), refusing a copy larger than ``--max-copy-bytes``.
-4. Rebuild a collection's overview and thumbnail when its global mosaic
-   changed, or when it has none.
+4. Rebuild a collection's overview when its global mosaic changed, or when
+   it has none, and its thumbnail when the thumbnail is missing or shows an
+   older overview.
 5. When anything changed, stamp ``synced`` on the changed collections and
    rebuild the whole tree (cheap and deterministic).
 
@@ -51,6 +53,31 @@ DLR_STAC = "https://geoservice.dlr.de/eoc/ogc/stac/v1/collections"
 KNOWN_DLR = {"WSF_2019", "WSF_Evolution", "WSF_2015", "WSF_TRACKER", "WSF3D_MATSTOCK"}
 
 
+def thumbnail_stale(collection: str, state: dict) -> bool:
+    """The thumbnail is missing, or shows another overview than the state's."""
+    png = ROOT / "catalog" / collection / "thumbnail.png"
+    return not png.exists() or state.get("thumbnail_of") != state["overview"]["sha256"]
+
+
+def fetch_overview(collection: str, state: dict) -> None:
+    """Put the state's overview at catalog/<c>/overview.tif: it is kept if
+    its sha256 matches, else downloaded from the publication (a rebuild from
+    the published state has no overview on disk)."""
+    import hashlib
+    import urllib.request
+
+    path = ROOT / "catalog" / collection / "overview.tif"
+    want = state["overview"]["sha256"]
+    if path.exists() and build_catalog.sha256_file(path) == want:
+        return
+    data = urllib.request.urlopen(f"{build_catalog.PUBLIC}/{collection}/overview.tif",
+                                  timeout=300).read()
+    if hashlib.sha256(data).hexdigest() != want:
+        raise SystemExit(f"{collection}: the published overview is not the state's; run "
+                         "tools/make_overview.py")
+    path.write_bytes(data)
+
+
 def new_dlr_products() -> list[str]:
     """WSF collections in DLR's STAC that this catalog has never seen."""
     try:
@@ -63,7 +90,7 @@ def new_dlr_products() -> list[str]:
     return sorted(i for i in ids if "WSF" in i.upper() and i not in KNOWN_DLR)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--from-published", action="store_true")
     ap.add_argument("--via-proxy", action="store_true",
@@ -73,7 +100,19 @@ def main() -> int:
     ap.add_argument("--full", action="store_true",
                     help="HEAD every DLR file, not only those whose listing date moved")
     ap.add_argument("--max-copy-bytes", default="30e9")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    if args.dry_run:
+        # Detect against a copy: a dry run must leave work/state/ as it was,
+        # or the next real run would see no change.
+        import shutil
+        import tempfile
+
+        scratch = Path(tempfile.mkdtemp(prefix="dlr-wsf-dry-"))
+        if upstream.STATE.exists():
+            shutil.copytree(upstream.STATE, scratch, dirs_exist_ok=True)
+        upstream.STATE = build_catalog.STATE = scratch
+        print(f"dry run: states copied to {scratch}")
 
     if args.from_published:
         try:
@@ -115,6 +154,8 @@ def main() -> int:
             path = upstream.STATE / f"{c}.json"
             if make_overview.stale(upstream.load(path)):
                 make_overview.build(c)
+            if thumbnail_stale(c, upstream.load(path)):
+                fetch_overview(c, upstream.load(path))
                 subprocess.run([PY, str(ROOT / "tools" / "make_thumbnail.py"), c], check=True)
             state = upstream.load(path)
             state["synced"] = now

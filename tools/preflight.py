@@ -30,7 +30,7 @@ import upstream  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKED_ASSETS = ("items", "overview", "thumbnail", "style")
-REQUIRED_ASSETS = ("items", "overview")
+REQUIRED_ASSETS = ("items", "overview", "thumbnail")
 LOCAL_FILES = {"items": "items.parquet", "overview": "overview.tif",
                "thumbnail": "thumbnail.png", "style": "styles/default.json"}
 PLACEHOLDER_IDS = {"example-catalog"}

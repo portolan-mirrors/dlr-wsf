@@ -131,7 +131,7 @@ def build(collection: str, out: Path | None = None) -> dict:
     rel, entry = next((r, e) for r, e in upstream.live(state) if r.endswith("/" + name))
     if entry.get("mirrored_etag") != entry["etag"]:
         raise SystemExit(f"{rel} is not mirrored at its current ETag; run tools/mirror_data.py")
-    url = public_url(load_config(), collection, rel)
+    url = public_url(load_config(), collection, rel, entry)
     out = out or ROOT / "catalog" / collection / "overview.tif"
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="5"):
         with rasterio.open(url) as base:

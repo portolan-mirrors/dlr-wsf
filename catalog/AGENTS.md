@@ -17,10 +17,10 @@ It holds three collections, one per DLR product:
 | [`wsf-evolution`](wsf-evolution/AGENTS.md) | `data`, `source`, `thumbnail` | 1985 to 2015, the estimated year of settlement detection; 0 is no data |
 | [`wsf-3d`](wsf-3d/AGENTS.md) | `building-area`, `building-fraction`, `building-height`, `building-volume`, each with a `-source`, and `thumbnail` | m², %, m (stored x 10 as Int16), m³ |
 
-Each collection has an item per DLR tile, a stac-geoparquet item index at
-`<collection>/items.parquet`, DLR's global mosaic as collection assets
-(`global`, or `global-building-*` in `wsf-3d`), and `overview.tif`, an RGBA
-picture for maps. The subcatalogs (`n30e000/n38e016/...`) only group items by
+Each collection has an item per DLR tile, one more item, `<collection>-global`,
+for DLR's global mosaic (asset `global`, or `global-building-*` in `wsf-3d`),
+a stac-geoparquet item index at `<collection>/items.parquet` with a row for
+every item, and `overview.tif`, an RGBA picture for maps. The subcatalogs (`n30e000/n38e016/...`) only group items by
 location: query `items.parquet` instead of crawling them.
 
 ## How to read it
@@ -31,7 +31,8 @@ requests, so DuckDB, GDAL, rasterio and browsers all read it:
 
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT collection, count(*) AS tiles
+SELECT collection, count(*) FILTER (WHERE id NOT LIKE '%-global') AS tiles,
+       count(*) FILTER (WHERE id LIKE '%-global') AS mosaic_items
 FROM read_parquet([
   'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet',
   'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet',
@@ -41,7 +42,9 @@ GROUP BY collection
 ORDER BY collection;
 ```
 
-Each collection guide has a worked area query and a pixel recipe.
+Each collection guide has a worked area query and a pixel recipe. Leave the
+`-global` row out of a tile query (`id NOT LIKE '%-global'`): its geometry is
+the world and its asset keys differ from a tile's.
 
 ## Join keys
 
@@ -61,7 +64,7 @@ Each collection guide has a worked area query and a pixel recipe.
 - **Tiles overlap.** DLR's 2 x 2 degree tiles carry "an extra buffer of 0.1
   degree to avoid any discontinuity between neighbour tiles" (DLR README). A
   sum over several tiles counts the overlap twice: clip each tile to its own
-  2 x 2 degrees (its lower-left corner is in the name), or read one global
+  2 x 2 degrees (its lower-left corner is in the name), or read the global
   mosaic instead.
 - **Pixels are degrees, not metres.** Everything is EPSG:4326. A pixel's area
   shrinks with the cosine of the latitude; multiply by it before you add up

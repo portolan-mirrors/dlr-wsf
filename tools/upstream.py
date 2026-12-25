@@ -60,13 +60,20 @@ _next_slot = [0.0]
 
 
 def pace() -> None:
-    """Block until this process may send its next request to DLR."""
-    with _pace_lock:
-        now = time.monotonic()
-        wait = _next_slot[0] - now
-        _next_slot[0] = max(now, _next_slot[0]) + 1 / DLR_RATE
-    if wait > 0:
-        time.sleep(wait)
+    """Block until this process may send its next request to DLR.
+
+    Called while holding a connection slot. A worker takes the next send time
+    only when it is due; if it is not, it sleeps and looks again, so a
+    cooldown imposed while it slept (which moves the send time) holds it too.
+    """
+    while True:
+        with _pace_lock:
+            now = time.monotonic()
+            wait = _next_slot[0] - now
+            if wait <= 0:
+                _next_slot[0] = now + 1 / DLR_RATE
+                return
+        time.sleep(min(wait, 1.0))
 USER_AGENT = "portolan-mirrors-dlr-wsf/1 (+https://github.com/portolan-mirrors/dlr-wsf)"
 
 # One row of the fancyindex table: href, size column, date column.
@@ -112,14 +119,49 @@ def request(method: str, url: str, **kwargs):
     to THROTTLE_ATTEMPTS times, with a pause that doubles each time.
     """
     for attempt in range(THROTTLE_ATTEMPTS):
-        pace()
         with DLR_SLOTS:
+            pace()
             r = session().request(method, url, **kwargs)
             r.content  # read the body inside the slot  # noqa: B018
         if r.status_code != 429:
             return r
         cooldown(min(600, 15 * 2 ** attempt))
     return r
+
+
+def request_range(url: str, start: int, end: int, timeout: int = 300) -> bytes:
+    """Bytes ``start``..``end`` (inclusive) of ``url``, checked before they are read.
+
+    The response is streamed: its status and Content-Range must name exactly
+    the requested range before any of the body is read, and no more than the
+    range's length is read, so a server that ignores Range cannot fill memory
+    with a whole mosaic. Returns the response headers with the body, as
+    ``(headers, body)``. Raises ValueError on a wrong answer.
+    """
+    want = end - start + 1
+    for attempt in range(THROTTLE_ATTEMPTS):
+        with DLR_SLOTS:
+            pace()
+            r = session().get(url, headers={"Range": f"bytes={start}-{end}"},
+                              timeout=timeout, stream=True)
+            try:
+                if r.status_code == 429:
+                    pass
+                elif r.status_code != 206:
+                    raise ValueError(f"HTTP {r.status_code}, not 206")
+                else:
+                    cr = r.headers.get("Content-Range", "")
+                    m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", cr.strip())
+                    if not m or int(m[1]) != start or int(m[2]) != end:
+                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}")
+                    body = r.raw.read(want + 1, decode_content=False)
+                    if len(body) != want:
+                        raise ValueError(f"{len(body)} bytes for a {want}-byte range")
+                    return r.headers, body
+            finally:
+                r.close()
+        cooldown(min(600, 15 * 2 ** attempt))
+    raise ValueError(f"DLR answered 429 {THROTTLE_ATTEMPTS} times")
 
 
 def cooldown(seconds: float) -> None:
@@ -316,6 +358,8 @@ def refresh(collection: str, path: Path | None = None, full: bool = False) -> di
         if h is None:
             if info["role"] != "thumb":
                 raise RuntimeError(f"{rel} is listed but answers 404")
+            if entry is not None and not entry.get("absent") and not entry.get("removed"):
+                summary["removed"].append(rel)  # a live thumbnail is gone
             files[rel] = {**info, "absent": True}
             continue
         if entry is None or entry.get("absent") or entry.get("removed"):

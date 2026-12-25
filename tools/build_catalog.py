@@ -220,7 +220,7 @@ def download_published() -> None:
 
 def data_asset(collection: str, rel: str, e: dict, title: str, description: str,
                extra: dict) -> dict:
-    return {"href": f"{PUBLIC}/{data_key(collection, rel)}", "type": COG, "roles": ["data"],
+    return {"href": f"{PUBLIC}/{data_key(collection, rel, e)}", "type": COG, "roles": ["data"],
             "title": title, "description": description, **file_fields(e),
             **grid_fields(e["header"]), **extra}
 
@@ -460,7 +460,7 @@ def global_assets(collection: str, state: dict, docs: bool = False) -> dict:
         elif e["role"] == "doc":
             name = Path(rel).name
             out["readme-" + re.sub(r"[^a-z0-9]+", "-", name[:-4].lower()).strip("-")] = {
-                "href": f"{PUBLIC}/{data_key(collection, rel)}",
+                "href": f"{PUBLIC}/{data_key(collection, rel, e)}",
                 "type": "text/plain", "roles": ["metadata"],
                 "title": f"DLR {name} (copied)",
                 "description": f"DLR's own README, copied from {e['url']}.", **file_fields(e)}
@@ -814,6 +814,9 @@ def build(from_published: bool = False) -> None:
             shutil.rmtree(cdir / gid)
         dump(cdir / gid / f"{gid}.json", gitem)
         rows.append(absolute_links(gitem, f"{c}/{gid}/{gid}.json"))
+        g = gitem["bbox"]
+        union = [min(union[0], g[0]), min(union[1], g[1]), max(union[2], g[2]),
+                 max(union[3], g[3])]
         rustac.write_sync(str(cdir / "items.parquet"), rows)
         dump(cdir / "styles" / "default.json", style_for(c))
         assets = {

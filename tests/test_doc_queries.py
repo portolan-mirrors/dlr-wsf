@@ -35,12 +35,15 @@ def docs() -> list[Path]:
 
 
 def localize(code: str, lang: str) -> str:
-    """Point the published URLs at the local tree. DuckDB reads a path,
-    urllib a file:// URL."""
+    """Point the published metadata URLs at the local tree. DuckDB reads a
+    path, urllib a file:// URL. URLs of mirrored data (``<collection>/data/``)
+    stay public: the copies are streamed to the bucket and never exist
+    locally."""
     if not LOCAL:
         return code
     local = str((ROOT / LOCAL).resolve())
-    return code.replace(PUBLIC, local if lang == "sql" else f"file://{local}")
+    base = local if lang == "sql" else f"file://{local}"
+    return re.sub(re.escape(PUBLIC) + r"(?!/[^/'\"\s]+/data/)", lambda m: base, code)
 
 
 def run_sql(code: str) -> list:

@@ -13,8 +13,9 @@ share. DLR's statements are quoted with their source.
 - Values: "Settlements are associated with value 255; all other pixels are
   associated with value 0" (DLR README). The asset declares them in
   `classification:classes`. The tiles declare no nodata.
-- Collection assets: `global`, DLR's single global mosaic of the same grid
-  (`WSF2019_cog.tif`), and `readme-wsf2019-readme`, DLR's README.
+- The item `wsf-2019-global` holds DLR's single global mosaic of the same
+  grid (`WSF2019_cog.tif`, asset `global`). The collection asset
+  `readme-wsf2019-readme` is DLR's README.
 - DLR's internal overviews of the mosaic average the mask, so a coarse
   overview pixel holds the settled share times 255, not 0 or 255.
 
@@ -27,6 +28,7 @@ INSTALL spatial; LOAD spatial;
 SELECT id, assets.data.href AS href
 FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet')
 WHERE ST_Intersects(geometry, ST_MakeEnvelope(36.65, -1.45, 37.10, -1.15))
+  AND id NOT LIKE '%-global'
 ORDER BY id;
 ```
 

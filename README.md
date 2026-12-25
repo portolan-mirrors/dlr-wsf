@@ -66,9 +66,17 @@ and stores no secret. See [AGENTS.md](AGENTS.md) for the details.
 ## Build and check
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt 'rashid>=0.5.2,<0.6.0'
-.venv/bin/python tools/build_catalog.py --from-published
-.venv/bin/python tests/run_all.py
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt 'rashid>=0.5.2,<0.6.0' pyflakes
+npm install --global stac-node-validator@2.0.0
+export PATH="$PWD/.venv/bin:$PATH"
+python tools/build_catalog.py --from-published
+CI_LIGHT=1 python tests/run_all.py
 ```
+
+`--from-published` rebuilds the metadata from the published state, without
+the overview COGs or any data, so `CI_LIGHT=1` skips the data hrefs in the
+link check (as CI does). After a local sync, which writes the overviews,
+run `python tests/run_all.py` without it.
 
 Contact: nissim@radiant.earth.

@@ -16,6 +16,8 @@ TESTS = [
     "test_links.py",
     "test_publish.py",
     "test_items_parquet.py",
+    "test_mirror_data.py",
+    "test_sync_dry_run.py",
     "test_stac_valid.py",
     "test_conformance.py",
 ]

@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import threading
 import time
@@ -51,13 +52,30 @@ CONTENT_TYPES = {".tif": "image/tiff; application=geotiff; profile=cloud-optimiz
                  ".txt": "text/plain; charset=utf-8"}
 
 
-def data_key(collection: str, rel: str) -> str:
-    """The key under write_prefix that a copied file lives at."""
+def data_key(collection: str, rel: str, entry: dict | None = None) -> str:
+    """The key under write_prefix that a copied file lives at.
+
+    The first copy of a file lives at ``<collection>/data/<DLR path>``. A
+    file DLR replaces later is copied to a new key, ``<collection>/data/v/
+    <ETag>/<DLR path>``, recorded as the entry's ``key``: the bytes the
+    published catalog describes stay in place until a rebuilt catalog that
+    names the new key is published.
+    """
+    if entry and entry.get("key"):
+        return entry["key"]
     return f"{collection}/data/{rel.split('/files/', 1)[1]}"
 
 
-def public_url(config: dict, collection: str, rel: str) -> str:
-    return f"{config['public_base'].rstrip('/')}/{data_key(collection, rel)}"
+def next_key(collection: str, rel: str, entry: dict) -> str:
+    """Where a copy of ``entry`` at its current ETag goes."""
+    if not entry.get("mirrored_etag"):
+        return data_key(collection, rel)
+    tag = re.sub(r"[^A-Za-z0-9-]", "", entry["etag"])
+    return f"{collection}/data/v/{tag}/{rel.split('/files/', 1)[1]}"
+
+
+def public_url(config: dict, collection: str, rel: str, entry: dict | None = None) -> str:
+    return f"{config['public_base'].rstrip('/')}/{data_key(collection, rel, entry)}"
 
 
 class ChangedUpstream(RuntimeError):
@@ -65,21 +83,18 @@ class ChangedUpstream(RuntimeError):
 
 
 def get_range(url: str, etag: str, start: int, end: int, size: int) -> bytes:
-    """Bytes start..end (inclusive) of url, checked against the recorded ETag."""
-    whole = start == 0 and end == size - 1
+    """Bytes start..end (inclusive) of url, checked against the recorded ETag
+    and size. Always a ranged GET (a whole small file is the range 0..size-1),
+    so the server's answer is checked before its body is read."""
     for attempt in range(1, GET_ATTEMPTS + 1):
         try:
-            headers = {} if whole else {"Range": f"bytes={start}-{end}"}
-            r = upstream.request("GET", url, headers=headers, timeout=300)
-            r.raise_for_status()
-            got = r.headers.get("ETag", "").strip('"')
+            headers, data = upstream.request_range(url, start, end)
+            got = headers.get("ETag", "").strip('"')
             if got != etag:
                 raise ChangedUpstream(f"{url}: ETag is {got!r}, the state has {etag!r}")
-            if not whole and r.status_code != 206:
-                raise RuntimeError(f"{url}: ranged GET answered {r.status_code}")
-            data = r.content
-            if len(data) != end - start + 1:
-                raise RuntimeError(f"{url}: got {len(data)} bytes for {start}-{end}")
+            total = headers.get("Content-Range", "").rpartition("/")[2]
+            if total != str(size):
+                raise ChangedUpstream(f"{url}: size is {total}, the state has {size}")
             return data
         except ChangedUpstream:
             raise
@@ -224,7 +239,8 @@ def main() -> int:
 
     def one(c: str, rel: str, copy: bool):
         entry = dict(states[c]["files"][rel])
-        key = f"{prefix}/{data_key(c, rel)}"
+        rel_key = next_key(c, rel, entry) if copy else None
+        key = f"{prefix}/{rel_key}"
         sha = transfer(entry, client(), bucket if copy else None, key if copy else None)
         if copy:
             got = client().head_object(Bucket=bucket, Key=key)["ContentLength"]
@@ -237,6 +253,8 @@ def main() -> int:
             live["sha256"], live["hashed_etag"] = sha, entry["etag"]
             if copy:
                 live["mirrored_etag"] = entry["etag"]
+                if rel_key != data_key(c, rel):
+                    live["key"] = rel_key
             done["n"] += 1
             done["bytes"] += entry["size"]
             if done["n"] % SAVE_EVERY == 0:

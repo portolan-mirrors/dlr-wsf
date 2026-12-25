@@ -21,8 +21,9 @@ share. DLR's statements are quoted with their source.
   `IDC_Score_2015`. DLR: "Values range from 6 to 1 with: 6) very good; 5)
   good; 4) fair; 3) moderate; 2) low; 1) very low." Use it to judge a year's
   growth before you trust it.
-- Collection assets: `global`, DLR's global mosaic (`WSFevolution_cog.tif`),
-  and DLR's READMEs for the product and the IDC score.
+- The item `wsf-evolution-global` holds DLR's global mosaic
+  (`WSFevolution_cog.tif`, asset `global`). The collection assets are DLR's
+  READMEs for the product and the IDC score.
 
 ## Recipes
 
@@ -34,6 +35,7 @@ SELECT id, assets.data.href AS href,
        list_filter(links, l -> l.rel = 'related')[1].href AS idc_href
 FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet')
 WHERE ST_Contains(geometry, ST_Point(3.38, 6.52))
+  AND id NOT LIKE '%-global'
 ORDER BY id;
 ```
 

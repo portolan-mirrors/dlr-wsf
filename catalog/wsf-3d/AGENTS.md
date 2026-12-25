@@ -9,8 +9,9 @@ are quoted with their source.
 - One item per tile of DLR's `tiles/` folder, 1 x 1 degree, named by its
   upper-left and lower-right corners (`WSF3D_V02_e009_n48_e010_n47`). The
   folder holds only some tiles of the world; count them in `items.parquet`.
-  The four global mosaics (`global-building-area`, `global-building-fraction`,
-  `global-building-height`, `global-building-volume`) cover everything.
+  The item `wsf-3d-global` holds the four global mosaics
+  (`global-building-area`, `global-building-fraction`,
+  `global-building-height`, `global-building-volume`), which cover everything.
 - Layers, from DLR's READMEs: "The building area is provided in square meter";
   "The building fraction shows 1-% steps with values ranging from 0 to 100";
   "The building height is provided in meter with a gain factor of 0.1 for
@@ -34,6 +35,7 @@ INSTALL spatial; LOAD spatial;
 SELECT id, assets."building-height".href AS height
 FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/items.parquet')
 WHERE ST_Intersects(geometry, ST_MakeEnvelope(7.5, 47.3, 13.8, 50.5))
+  AND id NOT LIKE '%-global'
 ORDER BY id;
 ```
 

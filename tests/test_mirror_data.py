@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Offline tests of the streaming copy in tools/mirror_data.py.
+
+A fake DLR (``upstream.request_range``) and a fake S3 client stand in for
+the network; PART is shrunk so a small file takes several parts.
+
+Run: python3 tests/test_mirror_data.py
+"""
+import hashlib
+import random
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import mirror_data  # noqa: E402
+import upstream  # noqa: E402
+
+failures = []
+real_range = upstream.request_range
+
+
+def check(ok: bool, what: str) -> None:
+    print(("ok     " if ok else "error  ") + what)
+    if not ok:
+        failures.append(what)
+
+
+class FakeDLR:
+    """Serves ``blob`` with ``etag``; answers parts in a random order of
+    delays, so part completion is out of order."""
+
+    def __init__(self, blob: bytes, etag: str):
+        self.blob, self.etag, self.calls = blob, etag, []
+
+    def __call__(self, url, start, end, timeout=300):
+        self.calls.append((start, end))
+        time.sleep(random.random() / 200)
+        return ({"ETag": f'"{self.etag}"',
+                 "Content-Range": f"bytes {start}-{end}/{len(self.blob)}"},
+                self.blob[start:end + 1])
+
+
+class FakeS3:
+    def __init__(self, fail_part: int | None = None):
+        self.objects, self.parts, self.aborted = {}, {}, []
+        self.fail_part = fail_part
+        self.lock = threading.Lock()
+
+    def put_object(self, Bucket, Key, Body, ContentType):
+        self.objects[Key] = bytes(Body)
+
+    def create_multipart_upload(self, Bucket, Key, ContentType):
+        return {"UploadId": "u1"}
+
+    def upload_part(self, Bucket, Key, UploadId, PartNumber, Body):
+        if PartNumber == self.fail_part:
+            raise ValueError("boom")  # not transient: no retry
+        with self.lock:
+            self.parts[PartNumber] = bytes(Body)
+        return {"ETag": f"p{PartNumber}"}
+
+    def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload):
+        numbers = [p["PartNumber"] for p in MultipartUpload["Parts"]]
+        assert numbers == sorted(numbers) == list(range(1, len(numbers) + 1)), numbers
+        assert [p["ETag"] for p in MultipartUpload["Parts"]] == [f"p{n}" for n in numbers]
+        self.objects[Key] = b"".join(self.parts[n] for n in numbers)
+
+    def abort_multipart_upload(self, Bucket, Key, UploadId):
+        self.aborted.append(Key)
+
+
+mirror_data.PART = 1000
+mirror_data.GET_ATTEMPTS = 1
+blob = bytes(random.Random(7).randrange(256) for _ in range(4567))  # 5 parts, uneven tail
+digest = hashlib.sha256(blob).hexdigest()
+entry = {"url": "https://dlr.example/x.tif", "etag": "e1", "size": len(blob)}
+
+# One part.
+small = blob[:800]
+upstream.request_range = FakeDLR(small, "e1")
+s3 = FakeS3()
+sha = mirror_data.transfer(dict(entry, size=len(small)), s3, "b", "k/small.tif")
+check(sha == hashlib.sha256(small).hexdigest(), "a single-part file hashes its bytes")
+check(s3.objects.get("k/small.tif") == small, "a single-part file is put whole")
+check(upstream.request_range.calls == [(0, 799)], "a small file is one ranged GET of 0..size-1")
+
+# Several parts, out-of-order completion, uneven tail.
+upstream.request_range = FakeDLR(blob, "e1")
+s3 = FakeS3()
+sha = mirror_data.transfer(entry, s3, "b", "k/big.tif")
+check(sha == digest, "the parts are hashed in order")
+check(s3.objects.get("k/big.tif") == blob, "the multipart object equals the source")
+check(sorted(upstream.request_range.calls)[-1] == (4000, 4566), "the last part is the tail")
+
+# Hash only: nothing is uploaded.
+upstream.request_range = FakeDLR(blob, "e1")
+s3 = FakeS3()
+check(mirror_data.transfer(entry, s3, None, None) == digest and not s3.objects,
+      "hash-only streams without uploading")
+
+# DLR replaced the file: its ETag no longer matches the state.
+upstream.request_range = FakeDLR(blob, "e2")
+s3 = FakeS3()
+try:
+    mirror_data.transfer(entry, s3, "b", "k/big.tif")
+    check(False, "a changed ETag fails the copy")
+except mirror_data.ChangedUpstream:
+    check(True, "a changed ETag fails the copy")
+check(s3.aborted == ["k/big.tif"] and "k/big.tif" not in s3.objects,
+      "a failed multipart copy is aborted, not completed")
+
+# A size change with the same ETag is caught by Content-Range.
+upstream.request_range = FakeDLR(blob + b"x", "e1")
+try:
+    mirror_data.transfer(entry, FakeS3(), "b", "k/big.tif")
+    check(False, "a changed size fails the copy")
+except mirror_data.ChangedUpstream:
+    check(True, "a changed size fails the copy")
+
+# An upload failure aborts the multipart upload.
+upstream.request_range = FakeDLR(blob, "e1")
+s3 = FakeS3(fail_part=3)
+try:
+    mirror_data.transfer(entry, s3, "b", "k/big.tif")
+    check(False, "a failed part fails the copy")
+except ValueError:
+    check(True, "a failed part fails the copy")
+check(s3.aborted == ["k/big.tif"], "a failed part aborts the multipart upload")
+
+# Keys: the first copy keeps DLR's path; a replacement gets a new key.
+rel = "https://download.geoservice.dlr.de/WSF2019/files/WSF2019_v1_0_0.tif"
+first = {"etag": "abc-1"}
+check(mirror_data.next_key("wsf-2019", rel, first) == "wsf-2019/data/WSF2019_v1_0_0.tif",
+      "a first copy goes to the DLR path")
+replaced = {"etag": "def-2", "mirrored_etag": "abc-1"}
+check(mirror_data.next_key("wsf-2019", rel, replaced)
+      == "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif",
+      "a replacement goes to a versioned key, leaving the published bytes in place")
+check(mirror_data.data_key("wsf-2019", rel, {"key": "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif"})
+      == "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif", "the catalog names the recorded key")
+
+# The range reader rejects a wrong answer before reading the body.
+
+
+class Resp:
+    def __init__(self, status, headers, body=b""):
+        self.status_code, self.headers, self.closed = status, headers, False
+        self.raw = self
+        self.body = body
+
+    def read(self, n, decode_content=False):
+        self.read_n = n
+        return self.body[:n]
+
+    def close(self):
+        self.closed = True
+
+
+class Sess:
+    def __init__(self, resp):
+        self.resp = resp
+
+    def get(self, url, **kw):
+        return self.resp
+
+
+upstream.request_range = real_range
+real_session = upstream.session
+for resp, what in ((Resp(200, {}, b"y" * 10 ** 6), "a 200 to a ranged GET is rejected"),
+                   (Resp(206, {"Content-Range": "bytes 10-19/100"}, b"z" * 10),
+                    "a 206 for another offset is rejected")):
+    upstream.session = lambda r=resp: Sess(r)
+    try:
+        upstream.request_range("https://x", 0, 9)
+        check(False, what)
+    except ValueError:
+        check(not hasattr(resp, "read_n") and resp.closed, what + " unread and closed")
+ok = Resp(206, {"Content-Range": "bytes 0-9/100"}, b"a" * 50)
+upstream.session = lambda: Sess(ok)
+try:
+    upstream.request_range("https://x", 0, 9)
+    check(False, "a body longer than the range is rejected")
+except ValueError:
+    check(ok.read_n == 11, "a body longer than the range is rejected after at most n+1 bytes")
+upstream.session = real_session
+
+if failures:
+    raise SystemExit(f"FAILED: {len(failures)} check(s)")
+print("OK: mirror_data transfer")

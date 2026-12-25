@@ -82,6 +82,8 @@ def render(collection: str) -> float:
     state = upstream.load(path)
     state["thumbnail_note"] = (f"{place}: the collection's global overview over Esri World "
                                "Light Gray. Rendered by tools/make_thumbnail.py.")
+    # The overview this thumbnail shows: sync.py re-renders when it moves.
+    state["thumbnail_of"] = state["overview"]["sha256"]
     upstream.write_json(path, state)
     print(f"{collection}: {place}, {cover:.0%} painted")
     return cover
