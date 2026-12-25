@@ -4,7 +4,7 @@ DLR's download server answers ranged GETs but sends no CORS headers, so a
 browser cannot read its GeoTIFFs. This mirror therefore hosts byte-for-byte
 copies of the tiles, global mosaics and READMEs (``kind: copy`` in the state)
 under ``<write_prefix>/<collection>/data/``. DLR's thumbnails, which the items
-link in place (``kind: link``), are only hashed. The 575 GB IDC score
+link in place (``kind: link``), are only hashed. The IDC score, about 0.6 TB,
 (``kind: ref``) is neither copied nor hashed: items name it in a link.
 
 Every byte is streamed: DLR -> sha256 -> bucket. Nothing is written to disk,

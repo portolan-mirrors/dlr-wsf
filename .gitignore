@@ -47,3 +47,4 @@ catalog/*/[ns][0-9][0-9][ew][0-9][0-9][0-9]/
 catalog/*/wsf-*-global/
 # roborev snapshots
 /.roborev/
+grades/

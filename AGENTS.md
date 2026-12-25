@@ -42,17 +42,19 @@ Contact: nissim@radiant.earth.
 DLR's server (`download.geoservice.dlr.de`) answers ranged GETs and serves
 valid COGs, but sends no CORS headers, so a browser cannot read them. The
 mirror copies every tile, global mosaic and README byte for byte to
-`<prefix>/<collection>/data/` (about 76 GB). The one exception is the WSF
-Evolution IDC score (575 GB): items link it in place with a `related` link.
+`<prefix>/<collection>/data/` (about 62 GB). The one exception is the WSF
+Evolution IDC score (about 0.6 TB): items link it in place with a `related` link.
 
 ### DLR throttles
 
 DLR answers HTTP 429 when one client sends too much: a header scan and a
-copy at once tripped it, and after a burst a client gets a few MB/s.
-`tools/upstream.py` paces every request (`DLR_RATE`, default 25 per second),
-caps connections (`DLR_CONNECTIONS`, default 16) and pauses every thread on a
-429. Do not raise these, and do not spread a copy over several machines to get
-around the limit. A first full copy from one machine takes hours.
+copy at once tripped it. `tools/upstream.py` paces every request
+(`DLR_RATE`, default 25 per second), caps connections (`DLR_CONNECTIONS`,
+default 16) and pauses every thread on a 429; the HTTP adapter never retries a
+429 itself (it did once, and turned throttling into a storm). The first copy
+ran with `DLR_RATE=5 DLR_CONNECTIONS=4` at 11 to 18 MB/s with no 429, about
+two hours for 62 GB. Do not raise these, and do not spread a copy over
+several machines to get around the limit.
 
 ### Edit the generator, not its output
 

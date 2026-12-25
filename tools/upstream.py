@@ -10,7 +10,7 @@ collection (``work/state/<collection>.json``) that records, per upstream file:
 - ``kind``: ``copy`` for files this mirror hosts (DLR serves no CORS headers,
   so a browser cannot read DLR's copy); ``link`` for files an asset links in
   place (DLR's PNG and JPEG thumbnails), which are hashed but not copied;
-  ``ref`` for files only a link points at (the 575 GB IDC score, too large to
+  ``ref`` for files only a link points at (the IDC score, about 0.6 TB, too large to
   copy or to hash), which carry size and ETag only.
 - ``sha256`` and ``hashed_etag``: the digest of the bytes, and the ETag they
   had when hashed (tools/mirror_data.py fills both).

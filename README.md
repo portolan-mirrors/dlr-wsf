@@ -32,9 +32,9 @@ asks for. The code in this repository is under the [LICENSE](LICENSE).
 DLR's download server serves valid cloud-optimized GeoTIFFs and answers
 ranged requests, but it sends no CORS headers, so a browser cannot read them.
 This mirror therefore copies the GeoTIFFs and READMEs byte for byte to Source
-Cooperative (about 76 GB), next to the catalog, and records the sha256 of
+Cooperative (about 62 GB), next to the catalog, and records the sha256 of
 each. Every item also links DLR's original as a `source` asset. The WSF
-Evolution Input Data Consistency score (575 GB) is too large to copy: items
+Evolution Input Data Consistency score (about 0.6 TB) is too large to copy: items
 link it in place.
 
 ## How this mirror stays current
