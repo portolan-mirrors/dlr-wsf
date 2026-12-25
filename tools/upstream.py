@@ -177,10 +177,14 @@ def request_range(url: str, start: int, end: int, size: int,
                 else:
                     cr = r.headers.get("Content-Range", "")
                     m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", cr.strip())
-                    if not m or int(m[1]) != start or int(m[2]) != end:
+                    if not m:
                         raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}")
+                    # The size first: a server clamps a range to a file that
+                    # shrank, so a wrong end can mean a replaced file.
                     if int(m[3]) != size:
                         raise RangeChanged(f"the file is {m[3]} bytes, the state has {size}")
+                    if int(m[1]) != start or int(m[2]) != end:
+                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}")
                     length = r.headers.get("Content-Length")
                     if length is not None and length.strip() != str(want):
                         raise ValueError(f"Content-Length {length} for a {want}-byte range")

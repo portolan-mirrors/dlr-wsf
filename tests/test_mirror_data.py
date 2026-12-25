@@ -55,6 +55,9 @@ class FakeS3:
         assert IfNoneMatch == "*", "writes must be create-only"
         self.objects[Key] = bytes(Body)
 
+    def head_object(self, Bucket, Key):
+        return {"ETag": '"' + hashlib.md5(self.objects[Key]).hexdigest() + '"'}
+
     def create_multipart_upload(self, Bucket, Key, ContentType):
         return {"UploadId": "u1"}
 
@@ -63,14 +66,15 @@ class FakeS3:
             raise ValueError("boom")  # not transient: no retry
         with self.lock:
             self.parts[PartNumber] = bytes(Body)
-        return {"ETag": f"p{PartNumber}"}
+        return {"ETag": '"' + hashlib.md5(bytes(Body)).hexdigest() + '"'}
 
     def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload,
                                   IfNoneMatch=None):
         assert IfNoneMatch == "*", "writes must be create-only"
         numbers = [p["PartNumber"] for p in MultipartUpload["Parts"]]
         assert numbers == sorted(numbers) == list(range(1, len(numbers) + 1)), numbers
-        assert [p["ETag"] for p in MultipartUpload["Parts"]] == [f"p{n}" for n in numbers]
+        assert [p["ETag"] for p in MultipartUpload["Parts"]] == [
+            '"' + hashlib.md5(self.parts[n]).hexdigest() + '"' for n in numbers]
         self.objects[Key] = b"".join(self.parts[n] for n in numbers)
 
     def abort_multipart_upload(self, Bucket, Key, UploadId):
@@ -99,6 +103,10 @@ s3 = FakeS3()
 sha = mirror_data.transfer(entry, s3, "b", "k/big.tif")
 check(sha == digest, "the parts are hashed in order")
 check(s3.objects.get("k/big.tif") == blob, "the multipart object equals the source")
+check(mirror_data.multipart_etag(['"' + hashlib.md5(b"a").hexdigest() + '"',
+                                  '"' + hashlib.md5(b"b").hexdigest() + '"'])
+      == hashlib.md5(hashlib.md5(b"a").digest() + hashlib.md5(b"b").digest()).hexdigest()
+      + "-2", "the multipart ETag is S3's")
 check(sorted(upstream.request_range.calls)[-1] == (4000, 4566), "the last part is the tail")
 
 # Hash only: nothing is uploaded.
@@ -173,6 +181,29 @@ class TakenS3(FakeS3):
         assert kw.get("IfNoneMatch") == "*"
         raise Taken()
 
+    def head_object(self, Bucket, Key):
+        return {"ETag": '"0123456789abcdef0123456789abcdef"'}
+
+
+class Lost(Exception):
+    response = {"ResponseMetadata": {"HTTPStatusCode": 524}}
+
+
+class LostResponseS3(FakeS3):
+    """The first put lands but its answer is lost (524); the retry gets 412."""
+
+    def __init__(self):
+        super().__init__()
+        self.puts = 0
+
+    def put_object(self, **kw):
+        self.puts += 1
+        if self.puts == 1:
+            super().put_object(**kw)
+            raise Lost()
+        raise Taken()
+
+
 
 upstream.request_range = FakeDLR(small, "e1")
 try:
@@ -180,6 +211,19 @@ try:
     check(False, "a taken key is not overwritten")
 except mirror_data.KeyTaken:
     check(True, "a taken key is not overwritten")
+mirror_data.publish.UPLOAD_ATTEMPTS = 3
+real_sleep = mirror_data.time.sleep
+mirror_data.time.sleep = lambda s: None
+upstream.request_range = FakeDLR(small, "e1")
+s3 = LostResponseS3()
+try:
+    got = mirror_data.transfer(dict(entry, size=len(small)), s3, "b", "k/small.tif")
+    check(got == hashlib.sha256(small).hexdigest() and s3.puts == 2
+          and len(upstream.request_range.calls) == 1,
+          "a 412 on the retry of a write that landed is a success, with one download")
+except mirror_data.KeyTaken:
+    check(False, "a 412 on the retry of a write that landed is a success, with one download")
+mirror_data.time.sleep = real_sleep
 upstream.request_range = real_range
 
 # The range reader rejects a wrong answer before reading the body.
@@ -238,18 +282,20 @@ for headers, what in (({"Content-Range": "bytes 0-9/99"}, "a wrong total size"),
 calls = []
 
 
-class CountSess(Sess):
-    def get(self, url, **kw):
-        calls.append(url)
-        return Resp(206, {"Content-Range": "bytes 0-9/999", "ETag": '"e1"'}, b"q" * 10)
+for cr in ("bytes 0-9/999", "bytes 0-7/8"):
+    calls.clear()
 
+    class CountSess(Sess):
+        def get(self, url, cr=cr, **kw):
+            calls.append(url)
+            return Resp(206, {"Content-Range": cr, "ETag": '"e1"'}, b"q" * 10)
 
-upstream.session = lambda: CountSess(None)
-try:
-    mirror_data.get_range("https://x", "e1", 0, 9, 100)
-    check(False, "a changed total size is an upstream change")
-except mirror_data.ChangedUpstream:
-    check(len(calls) == 1, "a changed total size stops after one request, unretried")
+    upstream.session = lambda: CountSess(None)
+    try:
+        mirror_data.get_range("https://x", "e1", 0, 9, 100)
+        check(False, f"a changed total size ({cr}) is an upstream change")
+    except mirror_data.ChangedUpstream:
+        check(len(calls) == 1, f"a changed total size ({cr}) stops after one request")
 upstream.session = real_session
 
 if failures:

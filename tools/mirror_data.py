@@ -148,14 +148,31 @@ def with_retries(what: str, call):
             time.sleep(min(60, 2 ** attempt))
 
 
-def conditional(key: str, call):
-    """A create-only write: KeyTaken if the bucket already holds ``key``."""
+def conditional(key: str, call, client, bucket: str, s3_etag: str):
+    """A create-only write: KeyTaken if the bucket already holds ``key``.
+
+    A 412 can also answer a retry of this very write whose first attempt
+    landed but lost its response (here or in botocore's own retries). The
+    object is then ours if its ETag is the one these bytes produce
+    (``s3_etag``: the MD5 of a single put, or the multipart ETag of these
+    parts). The Source Cooperative gateway drops user metadata, so the ETag
+    is the only mark that survives.
+    """
     try:
         return with_retries(key, call)
     except Exception as exc:  # noqa: BLE001 - only a 412 is translated
-        if publish.status_of(exc) == 412:
-            raise KeyTaken(key) from exc
-        raise
+        if publish.status_of(exc) != 412:
+            raise
+        head = with_retries(key, lambda: client.head_object(Bucket=bucket, Key=key))
+        if head.get("ETag", "").strip('"') == s3_etag:
+            return None
+        raise KeyTaken(key) from exc
+
+
+def multipart_etag(part_etags: list[str]) -> str:
+    """S3's ETag of a multipart object: MD5 of the parts' MD5s, ``-<count>``."""
+    md5s = b"".join(bytes.fromhex(t.strip('"')) for t in part_etags)
+    return f"{hashlib.md5(md5s).hexdigest()}-{len(part_etags)}"
 
 
 def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
@@ -168,7 +185,8 @@ def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
         digest.update(data)
         if bucket:
             conditional(key, lambda: client.put_object(
-                Bucket=bucket, Key=key, Body=data, ContentType=ctype, IfNoneMatch="*"))
+                Bucket=bucket, Key=key, Body=data, ContentType=ctype, IfNoneMatch="*"),
+                client, bucket, hashlib.md5(data).hexdigest())
         return digest.hexdigest()
 
     ranges = [(s, min(s + PART, size) - 1) for s in range(0, size, PART)]
@@ -202,7 +220,8 @@ def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
         if bucket:
             conditional(key, lambda: client.complete_multipart_upload(
                 Bucket=bucket, Key=key, UploadId=upload_id,
-                MultipartUpload={"Parts": parts}, IfNoneMatch="*"))
+                MultipartUpload={"Parts": parts}, IfNoneMatch="*"),
+                client, bucket, multipart_etag([p["ETag"] for p in parts]))
     except BaseException:
         if upload_id:
             try:
