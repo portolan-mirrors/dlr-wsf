@@ -15,7 +15,7 @@ share. DLR's statements are quoted with their source.
   `classification:classes`. The tiles declare no nodata.
 - The item `wsf-2019-global` holds DLR's single global mosaic of the same
   grid (`WSF2019_cog.tif`, asset `global`). The collection asset
-  `readme-wsf2019-readme` is DLR's README.
+  `readme-wsf2019` is DLR's README.
 - DLR's internal overviews of the mosaic average the mask, so a coarse
   overview pixel holds the settled share times 255, not 0 or 255.
 
