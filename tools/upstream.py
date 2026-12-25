@@ -399,7 +399,7 @@ def refresh(collection: str, path: Path | None = None, full: bool = False) -> di
         if entry is None or entry.get("absent") or entry.get("removed"):
             summary["new"].append(rel)
             # A key this file was ever copied to stays taken: a reappearing
-            # file is copied to a new key (mirror_data.next_key).
+            # file is copied to a new key (mirror_data.candidate_keys).
             entry = {k: entry[k] for k in ("used_keys",) if entry and k in entry}
         elif entry.get("etag") != h["etag"] or entry.get("size") != h["size"]:
             summary["changed"].append(rel)

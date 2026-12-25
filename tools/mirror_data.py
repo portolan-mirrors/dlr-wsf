@@ -151,8 +151,9 @@ def with_retries(what: str, call):
 def conditional(key: str, call, client, bucket: str, s3_etag: str):
     """A create-only write: KeyTaken if the bucket already holds ``key``.
 
-    A 412 can also answer a retry of this very write whose first attempt
-    landed but lost its response (here or in botocore's own retries). The
+    A 412 (or, for a multipart completion, a 404 NoSuchUpload) can also
+    answer a retry of this very write whose first attempt landed but lost its
+    response (here or in botocore's own retries). The
     object is then ours if its ETag is the one these bytes produce
     (``s3_etag``: the MD5 of a single put, or the multipart ETag of these
     parts). The Source Cooperative gateway drops user metadata, so the ETag
@@ -160,13 +161,23 @@ def conditional(key: str, call, client, bucket: str, s3_etag: str):
     """
     try:
         return with_retries(key, call)
-    except Exception as exc:  # noqa: BLE001 - only a 412 is translated
-        if publish.status_of(exc) != 412:
+    except Exception as exc:  # noqa: BLE001 - only 412 and 404 are looked into
+        status = publish.status_of(exc)
+        # 404 NoSuchUpload: a retried CompleteMultipartUpload whose first
+        # attempt completed the upload.
+        if status not in (412, 404):
             raise
-        head = with_retries(key, lambda: client.head_object(Bucket=bucket, Key=key))
+        try:
+            head = with_retries(key, lambda: client.head_object(Bucket=bucket, Key=key))
+        except Exception:  # noqa: BLE001 - no object: the original error stands
+            if status == 412:
+                raise KeyTaken(key) from exc
+            raise exc
         if head.get("ETag", "").strip('"') == s3_etag:
             return None
-        raise KeyTaken(key) from exc
+        if status == 412:
+            raise KeyTaken(key) from exc
+        raise
 
 
 def multipart_etag(part_etags: list[str]) -> str:

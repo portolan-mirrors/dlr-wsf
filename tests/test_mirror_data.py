@@ -223,6 +223,36 @@ try:
           "a 412 on the retry of a write that landed is a success, with one download")
 except mirror_data.KeyTaken:
     check(False, "a 412 on the retry of a write that landed is a success, with one download")
+
+
+class Gone(Exception):
+    response = {"ResponseMetadata": {"HTTPStatusCode": 404}}
+
+
+class LostCompleteS3(FakeS3):
+    """The first completion lands but its answer is lost; the retry gets 404."""
+
+    def __init__(self):
+        super().__init__()
+        self.completes = 0
+
+    def complete_multipart_upload(self, **kw):
+        self.completes += 1
+        if self.completes == 1:
+            super().complete_multipart_upload(**kw)
+            raise Lost()
+        raise Gone()
+
+    def head_object(self, Bucket, Key):
+        tags = ['"' + hashlib.md5(self.parts[n]).hexdigest() + '"' for n in sorted(self.parts)]
+        return {"ETag": '"' + mirror_data.multipart_etag(tags) + '"'}
+
+
+upstream.request_range = FakeDLR(blob, "e1")
+s3 = LostCompleteS3()
+got = mirror_data.transfer(entry, s3, "b", "k/big.tif")
+check(got == digest and s3.completes == 2 and len(upstream.request_range.calls) == 5,
+      "a 404 on the retry of a completion that landed is a success, each part read once")
 mirror_data.time.sleep = real_sleep
 upstream.request_range = real_range
 
