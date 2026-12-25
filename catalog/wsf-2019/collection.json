@@ -153,6 +153,37 @@
         "thumbnail"
       ],
       "title": "Tile thumbnail by DLR"
+    },
+    "global": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: settlement mask, mirrored COG",
+      "data_type": "uint8",
+      "raster:sampling": "area",
+      "classification:classes": [
+        {
+          "value": 255,
+          "name": "settlement",
+          "title": "Settlement",
+          "color_hint": "D7301F",
+          "description": "Settlements (DLR README: value 255)."
+        },
+        {
+          "value": 0,
+          "name": "non_settlement",
+          "title": "Not settlement",
+          "description": "All other pixels (DLR README: value 0)."
+        }
+      ]
+    },
+    "global-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
     }
   },
   "links": [
@@ -502,8 +533,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 874244,
-      "file:checksum": "12207adaf9e91a10522f1273234815dfc8bd634228e6d58d9bbb9c1d3faa543238bc"
+      "file:size": 884885,
+      "file:checksum": "1220b331b2152fa9e6847e3f6bdb11256b81ab28409118424a789c5c6c531e7fc5b2"
     },
     "style": {
       "href": "./styles/default.json",
@@ -513,6 +544,7 @@
         "default"
       ],
       "title": "Global overview over a grey basemap",
+      "description": "A MapLibre style that draws overview.tif over Esri World Light Gray, for browsers and map viewers.",
       "file:size": 1083,
       "file:checksum": "1220ccd3a91e0ab8650fbf03f9cc01c5062633aa26dad4ef4f9fb3064badf29bb0e5"
     },
@@ -524,7 +556,7 @@
         "visual"
       ],
       "title": "Global overview, 0.011499 degree, built by this mirror",
-      "description": "DLR's WSF 2019 global mosaic at one of its internal overview levels, whose pixels are the mean of the 0/255 mask: the settled share of the pixel's area times 255. Painted red; alpha is 0 where nothing is settled and rises from 96 to 255 with the settled share (96 + 2 x value). A picture for maps: use the tiles or the mosaic for analysis.",
+      "description": "DLR's WSF 2019 global mosaic at one of its internal overview levels, whose pixels are the mean of the 0/255 mask: the settled share of the pixel's area times 255. Painted red; alpha is 0 where nothing is settled, else min(255, 96 + 2 x value), so it is fully opaque from about 31% settled. A picture for maps: use the tiles or the mosaic for analysis.",
       "file:size": 23588827,
       "file:checksum": "1220e259d9efbd923fad9f4c01138e25bfd4f93f41a91ce0674419f1073fbee5c6c2",
       "start_datetime": "2019-01-01T00:00:00Z",
@@ -559,7 +591,7 @@
         },
         {
           "name": "alpha",
-          "description": "0 where nothing is settled, else 96 + 2 x (settled share x 255)"
+          "description": "0 where nothing is settled, else min(255, 96 + 2 x value), value being the settled share x 255"
         }
       ]
     },

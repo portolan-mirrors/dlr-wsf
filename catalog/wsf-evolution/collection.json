@@ -4,7 +4,6 @@
   "stac_extensions": [
     "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
     "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
-    "https://stac-extensions.github.io/classification/v2.0.0/schema.json",
     "https://stac-extensions.github.io/file/v2.1.0/schema.json",
     "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
     "https://stac-extensions.github.io/raster/v2.0.0/schema.json",
@@ -142,6 +141,23 @@
         "thumbnail"
       ],
       "title": "Tile thumbnail by DLR"
+    },
+    "global": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: year of settlement detection, mirrored COG",
+      "data_type": "int32",
+      "nodata": 0.0,
+      "raster:sampling": "area"
+    },
+    "global-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
     }
   },
   "links": [
@@ -491,8 +507,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 908535,
-      "file:checksum": "12203503e58674bc300afc0bbd5666fc401aa193a90c377daea91c2c39364e31f00b"
+      "file:size": 919330,
+      "file:checksum": "1220fac5f9d4e1d5f679bd15a1d26e93f8f4dc9c782e507947bc741612b3e17af0e1"
     },
     "style": {
       "href": "./styles/default.json",
@@ -502,6 +518,7 @@
         "default"
       ],
       "title": "Global overview over a grey basemap",
+      "description": "A MapLibre style that draws overview.tif over Esri World Light Gray, for browsers and map viewers.",
       "file:size": 1099,
       "file:checksum": "122044ab550a0b43fee4dfb9d67804b032f18b2348ec970eb5cedf30bdf65ae9bc1f"
     },

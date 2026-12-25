@@ -66,12 +66,13 @@ def paint(collection: str, a: np.ndarray, nodata) -> tuple[np.ndarray, str, list
         rgba[3][on] = np.clip(96 + a[on].astype(np.int32) * 2, 0, 255).astype(np.uint8)
         desc = ("DLR's WSF 2019 global mosaic at one of its internal overview levels, whose "
                 "pixels are the mean of the 0/255 mask: the settled share of the pixel's area "
-                "times 255. Painted red; alpha is 0 where nothing is settled and rises from "
-                "96 to 255 with the settled share (96 + 2 x value). A picture for maps: use "
-                "the tiles or the mosaic for analysis.")
+                "times 255. Painted red; alpha is 0 where nothing is settled, else "
+                "min(255, 96 + 2 x value), so it is fully opaque from about 31% settled. A "
+                "picture for maps: use the tiles or the mosaic for analysis.")
         notes = [("red", "Red, constant"), ("green", "Green, constant"),
                  ("blue", "Blue, constant"),
-                 ("alpha", "0 where nothing is settled, else 96 + 2 x (settled share x 255)")]
+                 ("alpha", "0 where nothing is settled, else min(255, 96 + 2 x value), "
+                            "value being the settled share x 255")]
     elif collection == "wsf-evolution":
         on = (a >= 1985) & (a <= 2015)
         lut = ramp(VIRIDIS, 31)

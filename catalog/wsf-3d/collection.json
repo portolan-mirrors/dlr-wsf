@@ -200,6 +200,79 @@
         "thumbnail"
       ],
       "title": "Tile thumbnail by DLR"
+    },
+    "global-building-area": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: building area (m^2), mirrored COG",
+      "data_type": "int32",
+      "nodata": -32767.0,
+      "unit": "m^2",
+      "raster:sampling": "area"
+    },
+    "global-building-area-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
+    },
+    "global-building-fraction": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: building fraction (%), mirrored COG",
+      "data_type": "uint8",
+      "nodata": 255.0,
+      "unit": "%",
+      "raster:sampling": "area"
+    },
+    "global-building-fraction-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
+    },
+    "global-building-height": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: building height (m), mirrored COG",
+      "data_type": "int16",
+      "nodata": -32767.0,
+      "raster:scale": 0.1,
+      "unit": "m",
+      "raster:sampling": "area"
+    },
+    "global-building-height-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
+    },
+    "global-building-volume": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Global mosaic: building volume (m^3), mirrored COG",
+      "data_type": "int32",
+      "nodata": -32767.0,
+      "unit": "m^3",
+      "raster:sampling": "area"
+    },
+    "global-building-volume-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "The global mosaic on DLR's download server (the original)"
     }
   },
   "links": [
@@ -495,8 +568,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 338407,
-      "file:checksum": "122074883c1d6f8ad9d9d22d2a3412b766c1b0d7948d5db4a727e314827871618d15"
+      "file:size": 341290,
+      "file:checksum": "1220867be5f372d5318c04bd7f9bb2b40aad229723bab3f92bfb666c1307adb8babd"
     },
     "style": {
       "href": "./styles/default.json",
@@ -506,6 +579,7 @@
         "default"
       ],
       "title": "Global overview over a grey basemap",
+      "description": "A MapLibre style that draws overview.tif over Esri World Light Gray, for browsers and map viewers.",
       "file:size": 1097,
       "file:checksum": "1220baa47079dd663dd010484cb13d0ab30075172565b0f3ae0930505841cb9edc18"
     },

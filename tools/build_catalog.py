@@ -141,6 +141,21 @@ def tile_center(collection: str, tile: str) -> tuple[float, float]:
     return int(m[1]) + 1.0, int(m[2]) + 1.0
 
 
+def deg(v: float, pos: str, neg: str) -> str:
+    return f"{abs(v):g}°{pos if v >= 0 else neg}"
+
+
+def tile_title(collection: str, tile: str) -> str:
+    """A readable name for a tile: its corner (2 x 2 degree tiles) or its
+    extent (WSF 3D's 1 x 1 degree tiles)."""
+    lon, lat = tile_center(collection, tile)
+    if collection == "wsf-3d":
+        return (f"Tile {deg(lon - 0.5, 'E', 'W')} to {deg(lon + 0.5, 'E', 'W')}, "
+                f"{deg(lat - 0.5, 'N', 'S')} to {deg(lat + 0.5, 'N', 'S')}")
+    return (f"Tile from {deg(lon - 1, 'E', 'W')}, {deg(lat - 1, 'N', 'S')} "
+            "(2 x 2 degrees)")
+
+
 def band_fields(hdr: dict, layer: dict | None = None) -> dict:
     """STAC 1.1 band and raster fields of a GeoTIFF, from its header."""
     fields: dict = {"data_type": hdr["dtypes"][0]}
@@ -238,7 +253,10 @@ def thumb_asset(e: dict | None) -> dict:
         return {}
     kind = "image/png" if e["url"].endswith(".png") else "image/jpeg"
     return {"thumbnail": {"href": e["url"], "type": kind, "roles": ["thumbnail"],
-                          "title": "Tile thumbnail by DLR (linked in place)", **file_fields(e)}}
+                          "title": "Tile thumbnail by DLR (linked in place)",
+                          "description": ("DLR's own preview image of this tile, on DLR's "
+                                          "server (no CORS headers, so a browser may not "
+                                          "show it)."), **file_fields(e)}}
 
 
 def tiles_of(collection: str, state: dict) -> dict[str, dict[str, tuple[str, dict]]]:
@@ -291,7 +309,7 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
             "title": ("Input Data Consistency (IDC) score of this tile, 1985-2015: DLR COG, 31 "
                       f"bands, {ie['size'] / 1e6:.0f} MB, linked in place without CORS")})
     exts = [PORTOLAN, EXT["proj"], EXT["file"], EXT["raster"]]
-    if collection != "wsf-3d":
+    if collection == "wsf-2019":
         exts.append(EXT["classification"])
     newest = max(e["last_modified"] for _, e in files.values())
     return {
@@ -303,7 +321,7 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
         "bbox": bbox,
         "geometry": polygon(bbox),
         "properties": {
-            "title": f"{prod['short']}, tile {tile}",
+            "title": f"{prod['short']}, {tile_title(collection, tile).lower()} ({tile})",
             "datetime": None,
             "start_datetime": prod["start"],
             "end_datetime": prod["end"],
@@ -355,7 +373,7 @@ def group_catalog(collection: str, path: list[str], title: str, children: list[t
     links += [{"rel": "child", "href": f"./{c}/catalog.json", "type": "application/json",
                "title": t} for c, t in children]
     links += [{"rel": "item", "href": f"./{i}/{i}.json", "type": "application/geo+json",
-               "title": i} for i in items]
+               "title": tile_title(collection, i)} for i in items]
     return {"type": "Catalog", "stac_version": "1.1.0", "stac_extensions": [PORTOLAN],
             "id": f"{collection}-{'-'.join(path)}", "title": title,
             "description": (f"{title}: a grouping of {P.PRODUCTS[collection]['title']} tiles by "
@@ -578,6 +596,11 @@ def collection_for(collection: str, state: dict, union: list[float], blocks: lis
                        "source": {"type": COG, "roles": ["source"],
                                   "title": "Original tile on DLR's server"}}
     item_assets["thumbnail"] = {"roles": ["thumbnail"], "title": "Tile thumbnail by DLR"}
+    # The global item's assets, so its class lists and bands are declared too.
+    for key, a in global_assets(collection, state).items():
+        item_assets[key] = {k: v for k, v in a.items()
+                            if k not in ("href", "description")
+                            and not k.startswith(("file:", "proj:"))}
     newest = max(e["last_modified"] for _, e in upstream.live(state))
     links = [
         {"rel": "root", "href": "../catalog.json", "type": "application/json",
@@ -610,7 +633,7 @@ def collection_for(collection: str, state: dict, union: list[float], blocks: lis
                   "title": "DLR's global mosaic" + ("s" if collection == "wsf-3d" else "")})
     exts = [PORTOLAN, EXT["item_assets"], EXT["file"], EXT["proj"], EXT["raster"], EXT["sci"],
             EXT["contacts"]]
-    if collection != "wsf-3d":
+    if collection == "wsf-2019":
         exts.insert(2, EXT["classification"])
     coll = {
         "type": "Collection",
@@ -831,7 +854,9 @@ def build(from_published: bool = False) -> None:
                                      "this rather than crawling the item JSON."},
             "style": {"href": "./styles/default.json",
                       "type": "application/vnd.mapbox.style+json", "roles": ["style", "default"],
-                      "title": "Global overview over a grey basemap"},
+                      "title": "Global overview over a grey basemap",
+                      "description": "A MapLibre style that draws overview.tif over Esri "
+                                     "World Light Gray, for browsers and map viewers."},
         }
         ov = overview_asset(c, state)
         if ov:
