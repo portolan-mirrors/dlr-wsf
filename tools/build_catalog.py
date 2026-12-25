@@ -459,7 +459,8 @@ def global_assets(collection: str, state: dict, docs: bool = False) -> dict:
             out[f"{slug}-source"] = source_asset(e, "The global mosaic")
         elif e["role"] == "doc":
             name = Path(rel).name
-            out["readme-" + re.sub(r"[^a-z0-9]+", "-", name[:-4].lower()).strip("-")] = {
+            stem = re.sub(r"^readme[_-]?|[_-]?readme$", "", name[:-4].lower()) or "product"
+            out["readme-" + re.sub(r"[^a-z0-9]+", "-", stem).strip("-")] = {
                 "href": f"{PUBLIC}/{data_key(collection, rel, e)}",
                 "type": "text/plain", "roles": ["metadata"],
                 "title": f"DLR {name} (copied)",
@@ -694,7 +695,7 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
     lines += ["DLR's references for the product:", "", pubs, "",
               "## What DLR says", "",
               f"> {prod['method']}", "",
-              f"Tiling (DLR README): {prod['tiling']}.", ""]
+              f"Tiling (DLR README): {prod['tiling'].rstrip('.')}.", ""]
     if prod["values"]:
         lines += [f"Values (DLR README): {prod['values']}", ""]
     if prod.get("temporal_note"):
@@ -706,6 +707,10 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
     lines += [
         "## Files", "",
         "| Asset | What it is |", "|---|---|", *rows, "",
+        f"The item [`{global_id(collection)}`]({PUBLIC}/{collection}/{global_id(collection)}/"
+        f"{global_id(collection)}.json) holds DLR's global mosaic"
+        f"{'s, one COG per layer' if collection == 'wsf-3d' else ''} (mirrored, with DLR's "
+        "original as a `source` asset).", "",
         "Every item lists its own files: the mirrored COG (`data` role), DLR's original "
         "(`source` role, same checksum) and DLR's thumbnail.", "",
         "## Provenance", "",
