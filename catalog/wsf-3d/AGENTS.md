@@ -7,7 +7,8 @@ are quoted with their source.
 ## This collection
 
 - One item per tile of DLR's `tiles/` folder, 1 x 1 degree, named by its
-  upper-left and lower-right corners (`WSF3D_V02_e009_n48_e010_n47`). The
+  upper-left and lower-right corners: item `e009_n48_e010_n47` holds DLR's
+  `WSF3D_V02_e009_n48_e010_n47_<Layer>.tif` files. The
   folder holds only some tiles of the world; count them in `items.parquet`.
   The item `wsf-3d-global` holds the four global mosaics
   (`global-building-area`, `global-building-fraction`,
@@ -40,12 +41,15 @@ ORDER BY id;
 ```
 
 Total building volume and the mean building height (over cells with buildings)
-of tile WSF3D_V02_e009_n48_e010_n47:
+of tile e009_n48_e010_n47:
 
 ```python
-import numpy as np, rasterio
-base = 'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/tiles/e009_n48_e010_n47/WSF3D_V02_e009_n48_e010_n47_'
-with rasterio.open(base + 'BuildingVolume.tif') as v, rasterio.open(base + 'BuildingHeight.tif') as h:
+import duckdb, numpy as np, rasterio
+vol_href, hgt_href = duckdb.sql("""SELECT assets."building-volume".href,
+    assets."building-height".href FROM read_parquet(
+    'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/items.parquet')
+    WHERE id = 'e009_n48_e010_n47'""").fetchone()
+with rasterio.open(vol_href) as v, rasterio.open(hgt_href) as h:
     vol = v.read(1, masked=True)
     hgt = h.read(1, masked=True) * h.scales[0]
 print(f'volume {float(vol.sum()) / 1e9:.2f} km3, mean height {float(hgt[hgt > 0].mean()):.1f} m')

@@ -66,12 +66,28 @@ def data_key(collection: str, rel: str, entry: dict | None = None) -> str:
     return f"{collection}/data/{rel.split('/files/', 1)[1]}"
 
 
-def next_key(collection: str, rel: str, entry: dict) -> str:
-    """Where a copy of ``entry`` at its current ETag goes."""
-    if not entry.get("mirrored_etag"):
+def next_key(collection: str, rel: str, entry: dict, base_free: bool) -> str:
+    """Where a copy of ``entry`` at its current ETag goes.
+
+    The DLR path, only for a file never copied before whose key the bucket
+    does not hold (``base_free``); otherwise a key versioned by the ETag, so
+    no object a published catalog may name is ever overwritten.
+    """
+    if base_free and not entry.get("mirrored_etag") and not entry.get("used_keys"):
         return data_key(collection, rel)
     tag = re.sub(r"[^A-Za-z0-9-]", "", entry["etag"])
     return f"{collection}/data/v/{tag}/{rel.split('/files/', 1)[1]}"
+
+
+def key_free(client, bucket: str, key: str) -> bool:
+    """True if the bucket holds no object at ``key``."""
+    try:
+        client.head_object(Bucket=bucket, Key=key)
+        return False
+    except Exception as exc:  # noqa: BLE001 - only a 404 means free
+        if publish.status_of(exc) in (404, "404", "NoSuchKey", "NotFound"):
+            return True
+        raise
 
 
 def public_url(config: dict, collection: str, rel: str, entry: dict | None = None) -> str:
@@ -88,7 +104,7 @@ def get_range(url: str, etag: str, start: int, end: int, size: int) -> bytes:
     so the server's answer is checked before its body is read."""
     for attempt in range(1, GET_ATTEMPTS + 1):
         try:
-            headers, data = upstream.request_range(url, start, end)
+            headers, data = upstream.request_range(url, start, end, size)
             got = headers.get("ETag", "").strip('"')
             if got != etag:
                 raise ChangedUpstream(f"{url}: ETag is {got!r}, the state has {etag!r}")
@@ -239,7 +255,12 @@ def main() -> int:
 
     def one(c: str, rel: str, copy: bool):
         entry = dict(states[c]["files"][rel])
-        rel_key = next_key(c, rel, entry) if copy else None
+        rel_key = None
+        if copy:
+            base = data_key(c, rel)
+            fresh = not entry.get("mirrored_etag") and not entry.get("used_keys")
+            rel_key = next_key(c, rel, entry,
+                               fresh and key_free(client(), bucket, f"{prefix}/{base}"))
         key = f"{prefix}/{rel_key}"
         sha = transfer(entry, client(), bucket if copy else None, key if copy else None)
         if copy:
@@ -253,8 +274,10 @@ def main() -> int:
             live["sha256"], live["hashed_etag"] = sha, entry["etag"]
             if copy:
                 live["mirrored_etag"] = entry["etag"]
+                live.pop("key", None)
                 if rel_key != data_key(c, rel):
                     live["key"] = rel_key
+                live["used_keys"] = sorted(set(live.get("used_keys", [])) | {rel_key})
             done["n"] += 1
             done["bytes"] += entry["size"]
             if done["n"] % SAVE_EVERY == 0:

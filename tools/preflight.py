@@ -102,8 +102,9 @@ def problems(base: Path, state_dir: Path | None = None) -> list[str]:
             asset = assets.get(key) or {}
             href = asset.get("href", "")
             if not local.exists():
-                if key == "items":
-                    out.append(f"{coll['id']}: {name} is missing; build the tree first")
+                if key in ("items", "thumbnail"):
+                    out.append(f"{coll['id']}: {name} is missing; build the tree and render "
+                               "the thumbnails first")
                 continue
             if "://" in href or (cpath.parent / href).resolve() != local.resolve():
                 out.append(f"{coll['id']}: {name} is on disk but its {key} asset does not "

@@ -36,9 +36,10 @@ class FakeDLR:
     def __init__(self, blob: bytes, etag: str):
         self.blob, self.etag, self.calls = blob, etag, []
 
-    def __call__(self, url, start, end, timeout=300):
+    def __call__(self, url, start, end, size, timeout=300):
         self.calls.append((start, end))
-        time.sleep(random.random() / 200)
+        # Earlier parts answer last, so completion is out of order.
+        time.sleep(0.05 if start == 0 else random.random() / 200)
         return ({"ETag": f'"{self.etag}"',
                  "Content-Range": f"bytes {start}-{end}/{len(self.blob)}"},
                 self.blob[start:end + 1])
@@ -75,7 +76,8 @@ class FakeS3:
 
 mirror_data.PART = 1000
 mirror_data.GET_ATTEMPTS = 1
-blob = bytes(random.Random(7).randrange(256) for _ in range(4567))  # 5 parts, uneven tail
+rng = random.Random(7)
+blob = bytes(rng.randrange(256) for _ in range(4567))  # 5 parts, uneven tail
 digest = hashlib.sha256(blob).hexdigest()
 entry = {"url": "https://dlr.example/x.tif", "etag": "e1", "size": len(blob)}
 
@@ -134,10 +136,11 @@ check(s3.aborted == ["k/big.tif"], "a failed part aborts the multipart upload")
 # Keys: the first copy keeps DLR's path; a replacement gets a new key.
 rel = "https://download.geoservice.dlr.de/WSF2019/files/WSF2019_v1_0_0.tif"
 first = {"etag": "abc-1"}
-check(mirror_data.next_key("wsf-2019", rel, first) == "wsf-2019/data/WSF2019_v1_0_0.tif",
+check(mirror_data.next_key("wsf-2019", rel, first, base_free=True)
+      == "wsf-2019/data/WSF2019_v1_0_0.tif",
       "a first copy goes to the DLR path")
 replaced = {"etag": "def-2", "mirrored_etag": "abc-1"}
-check(mirror_data.next_key("wsf-2019", rel, replaced)
+check(mirror_data.next_key("wsf-2019", rel, replaced, base_free=True)
       == "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif",
       "a replacement goes to a versioned key, leaving the published bytes in place")
 check(mirror_data.data_key("wsf-2019", rel, {"key": "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif"})
@@ -175,18 +178,35 @@ for resp, what in ((Resp(200, {}, b"y" * 10 ** 6), "a 200 to a ranged GET is rej
                     "a 206 for another offset is rejected")):
     upstream.session = lambda r=resp: Sess(r)
     try:
-        upstream.request_range("https://x", 0, 9)
+        upstream.request_range("https://x", 0, 9, 100)
         check(False, what)
     except ValueError:
         check(not hasattr(resp, "read_n") and resp.closed, what + " unread and closed")
 ok = Resp(206, {"Content-Range": "bytes 0-9/100"}, b"a" * 50)
 upstream.session = lambda: Sess(ok)
 try:
-    upstream.request_range("https://x", 0, 9)
+    upstream.request_range("https://x", 0, 9, 100)
     check(False, "a body longer than the range is rejected")
 except ValueError:
     check(ok.read_n == 11, "a body longer than the range is rejected after at most n+1 bytes")
+for headers, what in (({"Content-Range": "bytes 0-9/99"}, "a wrong total size"),
+                      ({"Content-Range": "bytes 0-9/100", "Content-Length": "4000"},
+                       "a wrong Content-Length")):
+    resp = Resp(206, headers, b"q" * 10)
+    upstream.session = lambda r=resp: Sess(r)
+    try:
+        upstream.request_range("https://x", 0, 9, 100)
+        check(False, what + " is rejected")
+    except ValueError:
+        check(not hasattr(resp, "read_n"), what + " is rejected before the body is read")
 upstream.session = real_session
+
+# Keys: a never-copied file whose DLR path is taken in the bucket, or one
+# copied before (even if DLR removed it since), gets a versioned key.
+check(mirror_data.next_key("wsf-2019", rel, {"etag": "abc-1"}, base_free=False)
+      == "wsf-2019/data/v/abc-1/WSF2019_v1_0_0.tif", "a taken DLR path is not overwritten")
+check(mirror_data.next_key("wsf-2019", rel, {"etag": "g-3", "used_keys": ["x"]}, base_free=True)
+      == "wsf-2019/data/v/g-3/WSF2019_v1_0_0.tif", "a reappearing file gets a new key")
 
 if failures:
     raise SystemExit(f"FAILED: {len(failures)} check(s)")

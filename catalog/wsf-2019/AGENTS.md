@@ -38,9 +38,11 @@ approximation, 111.32 km per degree of longitude at the equator and 110.574 km
 per degree of latitude):
 
 ```python
-import numpy as np, rasterio
+import duckdb, numpy as np, rasterio
 from rasterio.windows import from_bounds
-href = 'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/data/WSF2019_v1_36_-2.tif'
+href = duckdb.sql("""SELECT assets.data.href FROM read_parquet(
+    'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet')
+    WHERE id = 'WSF2019_v1_36_-2'""").fetchone()[0]
 with rasterio.open(href) as src:
     win = from_bounds(36.65, -1.45, 37.10, -1.15, src.transform).round_offsets().round_lengths()
     a = src.read(1, window=win)

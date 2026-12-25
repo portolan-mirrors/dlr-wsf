@@ -10,6 +10,7 @@ MIN_COVER of the frame is painted.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 import subprocess
 import sys
@@ -84,6 +85,7 @@ def render(collection: str) -> float:
                                "Light Gray. Rendered by tools/make_thumbnail.py.")
     # The overview this thumbnail shows: sync.py re-renders when it moves.
     state["thumbnail_of"] = state["overview"]["sha256"]
+    state["thumbnail_sha256"] = hashlib.sha256((cdir / "thumbnail.png").read_bytes()).hexdigest()
     upstream.write_json(path, state)
     print(f"{collection}: {place}, {cover:.0%} painted")
     return cover

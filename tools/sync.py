@@ -54,9 +54,36 @@ KNOWN_DLR = {"WSF_2019", "WSF_Evolution", "WSF_2015", "WSF_TRACKER", "WSF3D_MATS
 
 
 def thumbnail_stale(collection: str, state: dict) -> bool:
-    """The thumbnail is missing, or shows another overview than the state's."""
+    """The thumbnail shows another overview than the state's, or the PNG in
+    the checkout is not the one rendered for it (missing, or an older one
+    left by a failed commit). False while the state has no overview yet:
+    the overview is built first."""
+    if not state.get("overview"):
+        return False
+    if state.get("thumbnail_of") != state["overview"]["sha256"]:
+        return True
     png = ROOT / "catalog" / collection / "thumbnail.png"
-    return not png.exists() or state.get("thumbnail_of") != state["overview"]["sha256"]
+    return not png.exists() or build_catalog.sha256_file(png) != state.get("thumbnail_sha256")
+
+
+def fetch_thumbnail(collection: str, state: dict) -> bool:
+    """Put the published thumbnail in the checkout if it is the one the state
+    names; returns False when it is not (it must be rendered again)."""
+    import hashlib
+    import urllib.error
+    import urllib.request
+
+    if state.get("thumbnail_of") != state["overview"]["sha256"]:
+        return False
+    try:
+        data = urllib.request.urlopen(f"{build_catalog.PUBLIC}/{collection}/thumbnail.png",
+                                      timeout=120).read()
+    except urllib.error.HTTPError:
+        return False
+    if hashlib.sha256(data).hexdigest() != state.get("thumbnail_sha256"):
+        return False
+    (ROOT / "catalog" / collection / "thumbnail.png").write_bytes(data)
+    return True
 
 
 def fetch_overview(collection: str, state: dict) -> None:
@@ -131,9 +158,11 @@ def main(argv: list[str] | None = None) -> int:
         state = upstream.load(upstream.STATE / f"{c}.json")
         todo = upstream.pending(state)
         s.update({k: len(v) for k, v in todo.items()},
-                 overview_stale=make_overview.stale(state))
+                 overview_stale=make_overview.stale(state),
+                 thumbnail_stale=thumbnail_stale(c, state))
         if s["new"] or s["changed"] or s["removed"] or any(todo.values()) \
-                or s["overview_stale"] or "synced" not in state or args.force:
+                or s["overview_stale"] or s["thumbnail_stale"] or "synced" not in state \
+                or args.force:
             changed.add(c)
         summaries.append({k: (len(v) if isinstance(v, list) else v) for k, v in s.items()})
         print(json.dumps(summaries[-1]), flush=True)
@@ -154,7 +183,8 @@ def main(argv: list[str] | None = None) -> int:
             path = upstream.STATE / f"{c}.json"
             if make_overview.stale(upstream.load(path)):
                 make_overview.build(c)
-            if thumbnail_stale(c, upstream.load(path)):
+            if thumbnail_stale(c, upstream.load(path)) \
+                    and not fetch_thumbnail(c, upstream.load(path)):
                 fetch_overview(c, upstream.load(path))
                 subprocess.run([PY, str(ROOT / "tools" / "make_thumbnail.py"), c], check=True)
             state = upstream.load(path)

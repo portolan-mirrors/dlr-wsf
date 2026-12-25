@@ -43,9 +43,11 @@ Pixels first detected in each five-year step over a 0.2 degree box around
 central Lagos (pixel counts, not areas):
 
 ```python
-import numpy as np, rasterio
+import duckdb, numpy as np, rasterio
 from rasterio.windows import from_bounds
-href = 'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/data/WSFevolution_v1_2_6/WSFevolution_v1_2_6.tif'
+href = duckdb.sql("""SELECT assets.data.href FROM read_parquet(
+    'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet')
+    WHERE id = 'WSFevolution_v1_2_6'""").fetchone()[0]
 with rasterio.open(href) as src:
     a = src.read(1, window=from_bounds(3.28, 6.42, 3.48, 6.62, src.transform))
 years = a[a > 0]

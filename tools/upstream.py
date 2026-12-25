@@ -105,8 +105,10 @@ def session():
     if s is None:
         s = requests.Session()
         s.headers["User-Agent"] = USER_AGENT
+        # 429 is left to request(): the shared cooldown must see it, so the
+        # adapter neither retries it nor honours its Retry-After itself.
         retry = Retry(total=6, backoff_factor=2, status_forcelist=(500, 502, 503, 504),
-                      allowed_methods=("GET", "HEAD"))
+                      allowed_methods=("GET", "HEAD"), respect_retry_after_header=False)
         s.mount("https://", HTTPAdapter(max_retries=retry, pool_maxsize=WORKERS))
         _local.session = s
     return s
@@ -125,15 +127,28 @@ def request(method: str, url: str, **kwargs):
             r.content  # read the body inside the slot  # noqa: B018
         if r.status_code != 429:
             return r
-        cooldown(min(600, 15 * 2 ** attempt))
+        cooldown(throttle_pause(r, attempt))
     return r
 
 
-def request_range(url: str, start: int, end: int, timeout: int = 300) -> bytes:
+def throttle_pause(r, attempt: int) -> float:
+    """Seconds to hold every request after a 429: doubling from 15 s, or
+    DLR's Retry-After if that is longer; at most 600."""
+    pause = 15 * 2 ** attempt
+    try:
+        pause = max(pause, float(r.headers.get("Retry-After", 0)))
+    except ValueError:
+        pass
+    return min(600, pause)
+
+
+def request_range(url: str, start: int, end: int, size: int,
+                  timeout: int = 300) -> tuple:
     """Bytes ``start``..``end`` (inclusive) of ``url``, checked before they are read.
 
     The response is streamed: its status and Content-Range must name exactly
-    the requested range before any of the body is read, and no more than the
+    the requested range of a ``size``-byte file (and Content-Length, if
+    sent, its length) before any of the body is read, and no more than the
     range's length is read, so a server that ignores Range cannot fill memory
     with a whole mosaic. Returns the response headers with the body, as
     ``(headers, body)``. Raises ValueError on a wrong answer.
@@ -151,16 +166,19 @@ def request_range(url: str, start: int, end: int, timeout: int = 300) -> bytes:
                     raise ValueError(f"HTTP {r.status_code}, not 206")
                 else:
                     cr = r.headers.get("Content-Range", "")
-                    m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", cr.strip())
-                    if not m or int(m[1]) != start or int(m[2]) != end:
-                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}")
+                    m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", cr.strip())
+                    if not m or int(m[1]) != start or int(m[2]) != end or int(m[3]) != size:
+                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}/{size}")
+                    length = r.headers.get("Content-Length")
+                    if length is not None and length.strip() != str(want):
+                        raise ValueError(f"Content-Length {length} for a {want}-byte range")
                     body = r.raw.read(want + 1, decode_content=False)
                     if len(body) != want:
                         raise ValueError(f"{len(body)} bytes for a {want}-byte range")
                     return r.headers, body
             finally:
                 r.close()
-        cooldown(min(600, 15 * 2 ** attempt))
+        cooldown(throttle_pause(r, attempt))
     raise ValueError(f"DLR answered 429 {THROTTLE_ATTEMPTS} times")
 
 
@@ -364,7 +382,9 @@ def refresh(collection: str, path: Path | None = None, full: bool = False) -> di
             continue
         if entry is None or entry.get("absent") or entry.get("removed"):
             summary["new"].append(rel)
-            entry = {}
+            # A key this file was ever copied to stays taken: a reappearing
+            # file is copied to a new key (mirror_data.next_key).
+            entry = {k: entry[k] for k in ("used_keys",) if entry and k in entry}
         elif entry.get("etag") != h["etag"] or entry.get("size") != h["size"]:
             summary["changed"].append(rel)
         entry.pop("absent", None)

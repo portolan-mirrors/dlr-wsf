@@ -53,7 +53,7 @@ the world and its asset keys differ from a tile's.
   `WSFevolution_v1_12_18` cover the same ground. Join on `wsf:tile` after
   stripping the prefix, or on `geometry`.
 - `wsf-3d` tiles are 1 x 1 degree, named by their upper-left and lower-right
-  corners (`WSF3D_V02_e000_n15_e001_n14`). They do not share a key with the
+  corners (item `e000_n15_e001_n14`, DLR files `WSF3D_V02_e000_n15_e001_n14_*`). They do not share a key with the
   other two: join on geometry.
 - The root links the [GHSL catalog](https://data.source.coop/nlebovits/ghsl/catalog.json)
   (`rel: related`), the European Commission's independent settlement layers.
