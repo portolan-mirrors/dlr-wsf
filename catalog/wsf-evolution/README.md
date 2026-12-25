@@ -2,7 +2,7 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/collection.json) · [Source repository](https://github.com/portolan-mirrors/dlr-wsf) · [Report a problem](https://github.com/portolan-mirrors/dlr-wsf/issues) · [Hosting repository](https://source.coop/portolan-mirrors/dlr-wsf)
 
-DLR's [WSF Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) is a 30m resolution layer outlining the global settlement extent on a yearly basis from 1985 to 2015 derived by means of multitemporal Landsat-5 and Landsat-7 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. Each item also links, in place, DLR's Input Data Consistency (IDC) score of its tile, which rates the Landsat input of each year. The item `wsf-evolution-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.
+DLR's [WSF Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) is a 30m resolution layer outlining the global settlement extent on a yearly basis from 1985 to 2015 derived by means of multitemporal Landsat-5 and Landsat-7 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. Each item also has an upstream auxiliary link (not an asset) to DLR's Input Data Consistency (IDC) score of its tile, which rates the Landsat input of each year. The IDC score is not mirrored and stays on DLR's server, which sends no CORS headers, so a browser cannot read it. The item `wsf-evolution-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.
 
 The collection has 5,138 tile items and one global item; this mirror holds 11.9 GB of its files.
 
@@ -51,14 +51,14 @@ Values (DLR README): Values range between 1985 and 2015 corresponding to the est
 
 The item [`wsf-evolution-global`](https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/wsf-evolution-global/wsf-evolution-global.json) holds DLR's global mosaic (mirrored, with DLR's original as a `source` asset).
 
-Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum) and DLR's thumbnail.
+Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum), and DLR's thumbnail, mirrored (`thumbnail`) with its original (`thumbnail-source`, `source` role).
 
 ## Provenance
 
 - Source: [WSF Evolution on the DLR EOC Geoservice](https://geoservice.dlr.de/web/datasets/wsf_evo), files from [https://download.geoservice.dlr.de/WSF_EVO/files/](https://download.geoservice.dlr.de/WSF_EVO/files/).
 - The GeoTIFFs and READMEs here are byte-for-byte copies of DLR's, with the sha256 of the streamed bytes; the [catalog README](../README.md#provenance) says why they are copied.
 - The tree, the item index and the overview are rebuilt by [tools/](https://github.com/portolan-mirrors/dlr-wsf/tree/main/tools); `updated` in collection.json is the time of the last sync that changed something, and `wsf:source_updated` the newest Last-Modified among DLR's files.
-- The IDC score (5,138 tiles, 576 GB) is linked in place on DLR's server, from a `related` link on each item: copying it is over this mirror's upload budget. It is range-readable but sends no CORS headers, so read it from Python, R or GDAL, not a browser. Its bands are `IDC_Score_1985` to `IDC_Score_2015`; DLR: "Values range from 6 to 1 with: 6) very good; 5) good; 4) fair; 3) moderate; 2) low; 1) very low."
+- The IDC score (5,138 tiles, 576 GB) is an upstream auxiliary file: it is not mirrored and lives only on DLR's server, named by a `related` link (with `wsf:upstream_auxiliary: true`) on each item, not by an asset. DLR's server is range-readable but sends no CORS headers, so a browser cannot read it; read it from Python, R or GDAL. Its bands are `IDC_Score_1985` to `IDC_Score_2015`; DLR: "Values range from 6 to 1 with: 6) very good; 5) good; 4) fair; 3) moderate; 2) low; 1) very low."
 - DLR keeps two copies of each Evolution tile: one at the top of the folder (2021) and one in a per-tile folder (2022, written by GDAL's COG driver, the copy DLR's own STAC items point at). Their pixels match; this mirror carries the 2022 copy.
 
 Questions about the data: mattia.marconcini@dlr.de (DLR). Questions about this mirror: nissim@radiant.earth, or open an issue in the repository.

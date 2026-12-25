@@ -51,7 +51,7 @@ Values (DLR README): Settlements are associated with value 255; all other pixels
 
 The item [`wsf-2019-global`](https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/wsf-2019-global/wsf-2019-global.json) holds DLR's global mosaic (mirrored, with DLR's original as a `source` asset).
 
-Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum) and DLR's thumbnail.
+Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum), and DLR's thumbnail, mirrored (`thumbnail`) with its original (`thumbnail-source`, `source` role).
 
 ## Provenance
 

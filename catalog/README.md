@@ -17,6 +17,6 @@ All three products are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 ## Provenance
 
 - Producer: German Aerospace Center (DLR), Earth Observation Center (EOC), WSF Team. Original files: [download.geoservice.dlr.de](https://download.geoservice.dlr.de/WSF2019/files/) (the `WSF2019`, `WSF_EVO` and `WSF3D` folders).
-- DLR's server serves valid cloud-optimized GeoTIFFs and answers ranged GETs, but sends no CORS headers (measured 2026-12-25), so a browser cannot read them. This mirror therefore hosts byte-for-byte copies of the GeoTIFFs and READMEs on Source Cooperative, which serves CORS. The one exception is the WSF Evolution IDC score (5,138 tiles, 576 GB), linked in place.
+- DLR's server serves valid cloud-optimized GeoTIFFs and answers ranged GETs, but sends no CORS headers (measured 2026-12-25), so a browser cannot read them. This mirror therefore hosts byte-for-byte copies of the GeoTIFFs and READMEs on Source Cooperative, which serves CORS, including DLR's tile thumbnails. The one exception is the WSF Evolution IDC score (5,138 tiles, 576 GB), an upstream auxiliary file that is not mirrored: items name it in a `related` link, not an asset, and a browser cannot read it on DLR's server.
 - Related: the [GHSL catalog](https://data.source.coop/nlebovits/ghsl/catalog.json), the European Commission's Global Human Settlement Layer, an independent settlement product.
 - Maintained at https://github.com/portolan-mirrors/dlr-wsf; a weekly job checks DLR's folders and republishes what changed.

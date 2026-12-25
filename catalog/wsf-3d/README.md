@@ -61,7 +61,7 @@ Layers (DLR READMEs):
 
 The item [`wsf-3d-global`](https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/wsf-3d-global/wsf-3d-global.json) holds DLR's global mosaics, one COG per layer (mirrored, with DLR's original as a `source` asset).
 
-Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum) and DLR's thumbnail.
+Every item lists its own files: the mirrored COG (`data` role), DLR's original (`source` role, same checksum), and DLR's thumbnail, mirrored (`thumbnail`) with its original (`thumbnail-source`, `source` role).
 
 ## Provenance
 

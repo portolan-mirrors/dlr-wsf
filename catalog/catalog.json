@@ -7,7 +7,7 @@
   "id": "dlr-wsf",
   "title": "DLR World Settlement Footprint (WSF)",
   "description": "A Portolan mirror of the German Aerospace Center's [World Settlement Footprint](https://geoservice.dlr.de/web/datasets/wsf_2019) suite: WSF 2019 (10 m settlement extent), WSF Evolution (30 m, year of settlement 1985-2015) and WSF 3D (90 m building area, fraction, height and volume). One collection per product, one item per DLR tile, with CORS-enabled copies of DLR's cloud-optimized GeoTIFFs, an item index and a global overview per product. CC BY 4.0, (c) DLR. Read the [agent guide](AGENTS.md) before you query.",
-  "updated": "2026-12-25T05:48:16Z",
+  "updated": "2026-12-25T12:14:17Z",
   "links": [
     {
       "rel": "root",

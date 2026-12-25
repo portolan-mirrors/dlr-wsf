@@ -346,6 +346,17 @@ state = {"files": {rel: entry,
                        "kind": "ref", "role": "idc", "etag": "i", "size": 5}}}
 todo = upstream.pending(state)
 check(todo["copy"] == [rel], "a thumbnail not yet mirrored is pending a copy; the IDC score is not")
+legacy = dict(entry, kind="link")
+check(upstream.pending({"files": {rel: legacy}})["copy"] == [rel],
+      "a thumbnail an old state records as a link is still pending a copy")
+try:
+    build_catalog.check_state("wsf-evolution", {"files": {rel: legacy}, "synced": "x"})
+    check(False, "a state with an uncopied thumbnail is refused")
+except SystemExit:
+    check(True, "a state with an uncopied thumbnail is refused")
+build_catalog.check_state("wsf-evolution", {"files": {rel: dict(legacy, mirrored_etag="e")},
+                                            "synced": "x"})
+check(True, "a state whose thumbnail copy is recorded builds")
 
 if failures:
     raise SystemExit(f"FAILED: {len(failures)} check(s)")

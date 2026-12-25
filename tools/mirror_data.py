@@ -265,8 +265,6 @@ def main() -> int:
     ap.add_argument("--via-proxy", action="store_true",
                     help="write through data.source.coop with source-coop CLI credentials")
     ap.add_argument("--max-copy-bytes", type=float, default=30e9)
-    ap.add_argument("--hash-only", action="store_true",
-                    help="only hash link files; copy nothing")
     args = ap.parse_args()
 
     config = publish.load_config()
@@ -275,8 +273,6 @@ def main() -> int:
     bucket, prefix = publish.split_s3_uri(config["write_prefix"])
     states = {c: upstream.load(upstream.STATE / f"{c}.json") for c in args.collections}
     work = plan(args.collections)
-    if args.hash_only:
-        work = [w for w in work if not w[2]]
     sizes = {(c, rel): states[c]["files"][rel]["size"] for c, rel, _ in work}
     copy_bytes = sum(sizes[(c, r)] for c, r, cp in work if cp)
     hash_bytes = sum(sizes[(c, r)] for c, r, cp in work if not cp)

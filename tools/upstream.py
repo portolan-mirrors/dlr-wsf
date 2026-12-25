@@ -440,14 +440,18 @@ def live(state: dict):
 
 
 def pending(state: dict) -> dict[str, list[str]]:
-    """What each live file still needs: hash, copy, header (``ref`` files: nothing)."""
+    """What each live file still needs: hash, copy, header (``ref`` files: nothing).
+
+    Every thumbnail needs a copy, whatever its recorded kind."""
     todo = {"hash": [], "copy": [], "header": []}
     for rel, e in live(state):
         if e["kind"] == "ref":
             continue
         if e.get("hashed_etag") != e["etag"]:
             todo["hash"].append(rel)
-        if e["kind"] == "copy" and e.get("mirrored_etag") != e["etag"]:
+        # A thumbnail is always mirrored, also one a state written before
+        # 2026-12-25 still records as kind "link": the items point at the copy.
+        if (e["kind"] == "copy" or e["role"] == "thumb") and e.get("mirrored_etag") != e["etag"]:
             todo["copy"].append(rel)
         if e["kind"] == "copy" and rel.endswith(".tif") and e.get("header_etag") != e["etag"]:
             todo["header"].append(rel)

@@ -98,7 +98,7 @@
       ]
     }
   },
-  "updated": "2026-12-25T05:48:16Z",
+  "updated": "2026-12-25T12:14:17Z",
   "wsf:source_updated": "2026-01-14T12:54:56Z",
   "wsf:released": "2023-02-15",
   "sci:doi": "10.1016/j.rse.2021.112877",
@@ -199,7 +199,13 @@
       "roles": [
         "thumbnail"
       ],
-      "title": "Tile thumbnail by DLR"
+      "title": "Tile thumbnail by DLR (mirrored)"
+    },
+    "thumbnail-source": {
+      "roles": [
+        "source"
+      ],
+      "title": "Tile thumbnail on DLR's download server"
     },
     "global-building-area": {
       "type": "image/tiff; application=geotiff; profile=cloud-optimized",
@@ -568,8 +574,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 363076,
-      "file:checksum": "12202dfac792b32ace7d608acca2d83061abc920b57e7a29cdc235db39700ef8913c"
+      "file:size": 381906,
+      "file:checksum": "1220709617ec5b753182ff493fa563834c64a62e9b04bc2714ea60b20c5bf42dc732"
     },
     "style": {
       "href": "./styles/default.json",

@@ -12,7 +12,7 @@
   ],
   "id": "wsf-evolution",
   "title": "World Settlement Footprint (WSF) Evolution 1985-2015",
-  "description": "DLR's [WSF Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) is a 30m resolution layer outlining the global settlement extent on a yearly basis from 1985 to 2015 derived by means of multitemporal Landsat-5 and Landsat-7 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. Each item also links, in place, DLR's Input Data Consistency (IDC) score of its tile, which rates the Landsat input of each year. The item `wsf-evolution-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.",
+  "description": "DLR's [WSF Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) is a 30m resolution layer outlining the global settlement extent on a yearly basis from 1985 to 2015 derived by means of multitemporal Landsat-5 and Landsat-7 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. Each item also has an upstream auxiliary link (not an asset) to DLR's Input Data Consistency (IDC) score of its tile, which rates the Landsat input of each year. The IDC score is not mirrored and stays on DLR's server, which sends no CORS headers, so a browser cannot read it. The item `wsf-evolution-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.",
   "keywords": [
     "settlement",
     "urbanization",
@@ -96,7 +96,7 @@
       ]
     }
   },
-  "updated": "2026-12-25T05:48:16Z",
+  "updated": "2026-12-25T12:14:17Z",
   "wsf:source_updated": "2022-09-21T21:50:15Z",
   "wsf:released": "2021-11-01",
   "sci:doi": "10.1553/giscience2021_01_s33",
@@ -140,7 +140,13 @@
       "roles": [
         "thumbnail"
       ],
-      "title": "Tile thumbnail by DLR"
+      "title": "Tile thumbnail by DLR (mirrored)"
+    },
+    "thumbnail-source": {
+      "roles": [
+        "source"
+      ],
+      "title": "Tile thumbnail on DLR's download server"
     },
     "global": {
       "type": "image/tiff; application=geotiff; profile=cloud-optimized",
@@ -507,8 +513,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 926500,
-      "file:checksum": "1220367d738f1ef20b96457eb8fd132884bc65d9e1d8243913dbff908c8fcb218245"
+      "file:size": 1108861,
+      "file:checksum": "1220ff16308fcaa44ea019d2cfa388575c31186fdba127acc0e7f4ac6a40a440e749"
     },
     "style": {
       "href": "./styles/default.json",
