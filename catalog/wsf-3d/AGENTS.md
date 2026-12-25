@@ -17,8 +17,9 @@ are quoted with their source.
   "The building fraction shows 1-% steps with values ranging from 0 to 100";
   "The building height is provided in meter with a gain factor of 0.1 for
   storage optimization (Int16)"; "The building volume is provided in cubic
-  meter". Area and volume are `int32`, fraction `uint8` (nodata 255),
-  height `int16` (nodata -32767, `raster:scale` 0.1).
+  meter". Area and volume are `int32` (nodata -32767), fraction `uint8`
+  (nodata 255), height `int16` (nodata -32767, `raster:scale` 0.1), in every
+  tile and mosaic (their GeoTIFF headers).
 - "The latitude resolution is decreased in multiple steps when moving towards
   the poles" (DLR README): the pixel width in degrees differs between tiles.
   Read `proj:transform` per asset.
@@ -48,12 +49,17 @@ import duckdb, numpy as np, rasterio
 vol_href, hgt_href = duckdb.sql("""SELECT assets."building-volume".href,
     assets."building-height".href FROM read_parquet(
     'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/items.parquet')
-    WHERE id = 'e009_n48_e010_n47'""").fetchone()
-with rasterio.open(vol_href) as v, rasterio.open(hgt_href) as h:
+    WHERE id = 'e009_n48_e010_n47'""").fetchall()[0]
+# The files are public over HTTPS: aws_unsigned keeps a stale AWS profile out of it.
+with rasterio.Env(aws_unsigned=True), rasterio.open(vol_href) as v, \
+        rasterio.open(hgt_href) as h:
     vol = v.read(1, masked=True)
     hgt = h.read(1, masked=True) * h.scales[0]
 print(f'volume {float(vol.sum()) / 1e9:.2f} km3, mean height {float(hgt[hgt > 0].mean()):.1f} m')
 ```
+
+On 2026-12-25 this printed `volume 0.75 km3, mean height 4.5 m`. The files
+also carry the gain as GDAL's scale (`h.scales[0]` is 0.1).
 
 ## Provenance
 

@@ -32,7 +32,7 @@ The tile that holds central Lagos, and its IDC score file:
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT id, assets.data.href AS href,
-       list_filter(links, l -> l.rel = 'related')[1].href AS idc_href
+       list_filter(links, lambda l: l.rel = 'related')[1].href AS idc_href
 FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet')
 WHERE ST_Contains(geometry, ST_Point(3.38, 6.52))
   AND id NOT LIKE '%-global'
@@ -47,14 +47,20 @@ import duckdb, numpy as np, rasterio
 from rasterio.windows import from_bounds
 href = duckdb.sql("""SELECT assets.data.href FROM read_parquet(
     'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet')
-    WHERE id = 'WSFevolution_v1_2_6'""").fetchone()[0]
-with rasterio.open(href) as src:
+    WHERE id = 'WSFevolution_v1_2_6'""").fetchall()[0][0]
+# The files are public over HTTPS: aws_unsigned keeps a stale AWS profile out of it.
+with rasterio.Env(aws_unsigned=True), rasterio.open(href) as src:
     a = src.read(1, window=from_bounds(3.28, 6.42, 3.48, 6.62, src.transform))
 years = a[a > 0]
 edges = [1985, 1990, 1995, 2000, 2005, 2010, 2016]
 counts, _ = np.histogram(years, bins=edges)
 print({f'{lo}-{hi - 1}': int(n) for lo, hi, n in zip(edges, edges[1:], counts)})
 ```
+
+On 2026-12-25 this printed `{'1985-1989': 306314, '1990-1994': 802,
+'1995-1999': 1097, '2000-2004': 7627, '2005-2009': 6549, '2010-2015': 7025}`.
+The first bin is large because 1985, the first year, holds everything already
+settled by then, not only what was built that year.
 
 ## Provenance
 

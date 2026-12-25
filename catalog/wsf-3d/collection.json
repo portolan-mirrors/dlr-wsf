@@ -1,0 +1,626 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/raster/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/scientific/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+  ],
+  "id": "wsf-3d",
+  "title": "World Settlement Footprint (WSF) 3D, 90 m",
+  "description": "DLR's [WSF 3D](https://geoservice.dlr.de/web/datasets/wsf_3d) is detailed quantification of the average height, total volume, total area and the fraction of buildings at 90 m resolution at a global scale. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. DLR's `tiles/` folder holds only some 1 x 1 degree tiles; the four global mosaics, on the item `wsf-3d-global`, cover the world. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.",
+  "keywords": [
+    "buildings",
+    "building height",
+    "building volume",
+    "building area",
+    "built-up",
+    "settlement",
+    "WSF",
+    "World Settlement Footprint",
+    "DLR",
+    "TanDEM-X",
+    "Sentinel-1",
+    "Sentinel-2",
+    "90 m",
+    "global",
+    "3D"
+  ],
+  "license": "CC-BY-4.0",
+  "providers": [
+    {
+      "name": "German Aerospace Center (DLR), Earth Observation Center (EOC), WSF Team",
+      "roles": [
+        "producer",
+        "processor",
+        "licensor"
+      ],
+      "url": "https://www.dlr.de/en/eoc",
+      "description": "DLR's dataset pages name the WSF Team at DLR/EOC Land Surface Dynamics as producer and processor; the ISO 19139 records give the copyright as DLR and the licence as CC BY 4.0. DLR serves the original files on download.geoservice.dlr.de, and STAC, WMS and CSW services at https://geoservice.dlr.de/web/."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/dlr-wsf",
+      "email": "nissim@radiant.earth",
+      "description": "Hosts this catalog and byte-for-byte copies of DLR's GeoTIFFs on Source Cooperative, because DLR's server sends no CORS headers. Metadata is maintained at https://github.com/portolan-mirrors/dlr-wsf."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "WSF Team, DLR",
+      "organization": "German Aerospace Center (DLR)",
+      "roles": [
+        "producer"
+      ],
+      "emails": [
+        {
+          "value": "wsf3d@dlr.de"
+        }
+      ]
+    },
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180.0,
+          -56.000278,
+          180.0,
+          84.0005
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2011-01-01T00:00:00Z",
+          "2019-12-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-25T05:48:16Z",
+  "wsf:source_updated": "2026-01-14T12:54:56Z",
+  "wsf:released": "2023-02-15",
+  "sci:doi": "10.1016/j.rse.2021.112877",
+  "sci:citation": "Esch, T., Brzoska, E., Dech, S., Leutner, B., Palacios-Lopez, D., Metz-Marconcini, A., Marconcini, M., Roth, A., & Zeidler, J. (2022). World Settlement Footprint 3D - A first three-dimensional survey of the global building stock. Remote Sensing of Environment, 270, 112877. https://doi.org/10.1016/j.rse.2021.112877",
+  "sci:publications": [
+    {
+      "citation": "Esch, T., Brzoska, E., Dech, S., Leutner, B., Palacios-Lopez, D., Metz-Marconcini, A., Marconcini, M., Roth, A., & Zeidler, J. (2022). World Settlement Footprint 3D - A first three-dimensional survey of the global building stock. Remote Sensing of Environment, 270, 112877. https://doi.org/10.1016/j.rse.2021.112877",
+      "doi": "10.1016/j.rse.2021.112877"
+    },
+    {
+      "citation": "Esch, T.; Zeidler, J.; Palacios-Lopez, D.; Marconcini, M.; Roth, A.; Mönks, M.; Leutner, B.; Brzoska, E.; Metz-Marconcini, A.; Bachofer, F.; Loekken, S.; Dech, S. Towards a Large-Scale 3D Modeling of the Built Environment-Joint Analysis of TanDEM-X, Sentinel-2 and Open Street Map Data. Remote Sens. 2020, 12, 2391. https://doi.org/10.3390/rs12152391",
+      "doi": "10.3390/rs12152391"
+    }
+  ],
+  "summaries": {
+    "proj:code": [
+      "EPSG:4326"
+    ],
+    "gsd": [
+      90
+    ]
+  },
+  "item_assets": {
+    "building-area": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Building area (m^2), mirrored COG",
+      "data_type": "int32",
+      "nodata": -32767.0,
+      "unit": "m^2",
+      "raster:sampling": "area"
+    },
+    "building-area-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "Building area tile on DLR's server"
+    },
+    "building-fraction": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Building fraction (%), mirrored COG",
+      "data_type": "uint8",
+      "nodata": 255.0,
+      "unit": "%",
+      "raster:sampling": "area"
+    },
+    "building-fraction-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "Building fraction tile on DLR's server"
+    },
+    "building-height": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Building height (m), mirrored COG",
+      "data_type": "int16",
+      "nodata": -32767.0,
+      "raster:scale": 0.1,
+      "unit": "m",
+      "raster:sampling": "area"
+    },
+    "building-height-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "Building height tile on DLR's server"
+    },
+    "building-volume": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Building volume (m^3), mirrored COG",
+      "data_type": "int32",
+      "nodata": -32767.0,
+      "unit": "m^3",
+      "raster:sampling": "area"
+    },
+    "building-volume-source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "Building volume tile on DLR's server"
+    },
+    "thumbnail": {
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Tile thumbnail by DLR"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "DLR World Settlement Footprint (WSF)"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "DLR World Settlement Footprint (WSF)"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "via",
+      "href": "https://geoservice.dlr.de/web/datasets/wsf_3d",
+      "type": "text/html",
+      "title": "WSF 3D dataset page at the DLR EOC Geoservice"
+    },
+    {
+      "rel": "via",
+      "href": "https://download.geoservice.dlr.de/WSF3D/files/",
+      "type": "text/html",
+      "title": "DLR's download folder (the files this mirror copies)"
+    },
+    {
+      "rel": "describedby",
+      "href": "https://geoservice.dlr.de/catalogue/srv/api/records/5d125fc9-7cf6-45a7-901a-3cdba013dad0/formatters/xml",
+      "type": "application/xml",
+      "title": "DLR's ISO 19139 metadata record"
+    },
+    {
+      "rel": "cite-as",
+      "href": "https://doi.org/10.1016/j.rse.2021.112877",
+      "type": "text/html",
+      "title": "Citation DOI"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/collection.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/dlr-wsf/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w140/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W140 (4 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w100/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W100 (8 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w060/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W060 (13 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e020/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E020 (2 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e060/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E060 (5 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e100/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E100 (3 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e140/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E140 (4 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w180/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W180 (9 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w140/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W140 (31 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w100/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W100 (37 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w060/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W060 (7 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w020/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W020 (24 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e020/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E020 (37 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e060/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E060 (44 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e100/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E100 (35 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e140/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E140 (11 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w180/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W180 (1 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w140/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W140 (3 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W100 (20 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w060/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W060 (7 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w020/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W020 (26 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e020/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E020 (30 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e060/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E060 (11 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e100/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E100 (14 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e140/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E140 (5 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w180/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W180 (1 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W100 (11 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w060/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W060 (13 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w020/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W020 (5 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e020/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E020 (12 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e100/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E100 (8 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e140/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E140 (11 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S90W100 (1 tiles)"
+    },
+    {
+      "rel": "item",
+      "href": "./wsf-3d-global/wsf-3d-global.json",
+      "type": "application/geo+json",
+      "title": "DLR's global mosaics"
+    }
+  ],
+  "assets": {
+    "items": {
+      "href": "./items.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "collection-mirror"
+      ],
+      "title": "Item index (stac-geoparquet)",
+      "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
+      "file:size": 338407,
+      "file:checksum": "122074883c1d6f8ad9d9d22d2a3412b766c1b0d7948d5db4a727e314827871618d15"
+    },
+    "style": {
+      "href": "./styles/default.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Global overview over a grey basemap",
+      "file:size": 1097,
+      "file:checksum": "1220baa47079dd663dd010484cb13d0ab30075172565b0f3ae0930505841cb9edc18"
+    },
+    "overview": {
+      "href": "./overview.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "overview",
+        "visual"
+      ],
+      "title": "Global overview, 0.012445 degree, built by this mirror",
+      "description": "DLR's WSF 3D global building height mosaic at one of its internal overview levels, in metres (stored value x 0.1), from 0 m (black) to 30 m and above (pale yellow) on the magma ramp; no building or nodata is transparent. A picture for maps: its pixels are colours, not heights; use the tiles or the mosaics for analysis.",
+      "file:size": 40217735,
+      "file:checksum": "1220cc01058c8c0cbba4a7bd69d44ab6f98db26caafb3bc7e43a002ef300cfadfba1",
+      "start_datetime": "2011-01-01T00:00:00Z",
+      "end_datetime": "2019-12-31T23:59:59Z",
+      "proj:code": "EPSG:4326",
+      "proj:shape": [
+        11250,
+        28928
+      ],
+      "proj:transform": [
+        0.012444820857915,
+        0.0,
+        -180.00149996666667,
+        0.0,
+        -0.012444513580247,
+        84.00049995555557
+      ],
+      "data_type": "uint8",
+      "raster:sampling": "area",
+      "bands": [
+        {
+          "name": "red",
+          "description": "Magma red of the height"
+        },
+        {
+          "name": "green",
+          "description": "Magma green of the height"
+        },
+        {
+          "name": "blue",
+          "description": "Magma blue of the height"
+        },
+        {
+          "name": "alpha",
+          "description": "255 where a building height above 0 is set, 0 elsewhere"
+        }
+      ]
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Thumbnail",
+      "description": "the Netherlands, Belgium and the Ruhr: the collection's global overview over Esri World Light Gray. Rendered by tools/make_thumbnail.py.",
+      "file:size": 181642,
+      "file:checksum": "1220a7f607186030279712eb75f1f0b1526529b415b69fd467456af74d7629ef8a78"
+    },
+    "readme-buildingarea": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/README_BuildingArea.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR README_BuildingArea.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingArea.txt.",
+      "file:size": 1251,
+      "file:checksum": "12200db6c614cb0f988750e0011242d32420edf18528cf33cd270fe3ea0b58318d2a"
+    },
+    "readme-buildingfraction": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/README_BuildingFraction.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR README_BuildingFraction.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingFraction.txt.",
+      "file:size": 1281,
+      "file:checksum": "12205e03230731bbf05586117ac68466cfea31904503766a4d4587957e5546c676dd"
+    },
+    "readme-buildingheight": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/README_BuildingHeight.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR README_BuildingHeight.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingHeight.txt.",
+      "file:size": 1308,
+      "file:checksum": "1220361eb7e3510718b2fdd46d03eb82fd2e04548dba3009eca30340f23e488ba29c"
+    },
+    "readme-buildingvolume": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/README_BuildingVolume.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR README_BuildingVolume.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingVolume.txt.",
+      "file:size": 1257,
+      "file:checksum": "1220314e9e623c1f3284ad2941f40be9ba373154f93df379ad0917d78cf848aa166d"
+    },
+    "readme-temporalextent": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/temporalextent.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR temporalextent.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF3D/files/READMEs/temporalextent.txt.",
+      "file:size": 487,
+      "file:checksum": "12207f7d4a55ba05f8742b6e731d3c0d2d54c5b9399eeed1d959e33216e50d2e7696"
+    }
+  }
+}

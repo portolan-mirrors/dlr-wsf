@@ -1,0 +1,38 @@
+{
+  "version": 8,
+  "name": "World Settlement Footprint (WSF) 2019: overview",
+  "metadata": {
+    "portolan:description": "The collection's global overview COG (its RGBA pixels, see the overview asset's description) over a light grey basemap. Needs maplibre-cog-protocol for cog:// sources."
+  },
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tileSize": 256,
+      "attribution": "Esri, HERE, Garmin, (c) OpenStreetMap contributors",
+      "tiles": [
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+      ]
+    },
+    "wsf": {
+      "type": "raster",
+      "tileSize": 256,
+      "url": "cog://https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/overview.tif",
+      "attribution": "WSF 2019: Copyright DLR (2021), CC BY 4.0"
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "wsf",
+      "type": "raster",
+      "source": "wsf",
+      "paint": {
+        "raster-resampling": "nearest"
+      }
+    }
+  ]
+}

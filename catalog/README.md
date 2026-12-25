@@ -1,32 +1,22 @@
-# Example Catalog
+# DLR World Settlement Footprint (WSF)
 
-TODO(setup): replace this file. It is the front door to the published catalog,
-the page people land on at the public base URL. It is not the same document as
-the README in the repository root, which is never published.
+[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/catalog.json) · [Source repository](https://github.com/portolan-mirrors/dlr-wsf) · [Report a problem](https://github.com/portolan-mirrors/dlr-wsf/issues) · [Hosting repository](https://source.coop/portolan-mirrors/dlr-wsf)
 
-## What is here
+A Portolan mirror of the German Aerospace Center's [World Settlement Footprint](https://geoservice.dlr.de/web/datasets/wsf_2019) suite: WSF 2019 (10 m settlement extent), WSF Evolution (30 m, year of settlement 1985-2015) and WSF 3D (90 m building area, fraction, height and volume). One collection per product, one item per DLR tile, with CORS-enabled copies of DLR's cloud-optimized GeoTIFFs, an item index and a global overview per product. CC BY 4.0, (c) DLR. Read the [agent guide](AGENTS.md) before you query.
 
-TODO(setup): the datasets, in one paragraph. Say what each collection covers,
-the area and the time range, and what a reader can do with it.
+| Collection | Docs | What DLR says it is |
+|---|---|---|
+| [World Settlement Footprint (WSF) 2019](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/collection.json) | [README](./wsf-2019/README.md) · [agent guide](./wsf-2019/AGENTS.md) | A 10 m resolution binary mask outlining the extent of human settlements globally derived by means of 2019 multitemporal Sentinel-1 and Sentinel-2 imagery. |
+| [World Settlement Footprint (WSF) Evolution 1985-2015](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/collection.json) | [README](./wsf-evolution/README.md) · [agent guide](./wsf-evolution/AGENTS.md) | A 30m resolution layer outlining the global settlement extent on a yearly basis from 1985 to 2015 derived by means of multitemporal Landsat-5 and Landsat-7 imagery. |
+| [World Settlement Footprint (WSF) 3D, 90 m](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/collection.json) | [README](./wsf-3d/README.md) · [agent guide](./wsf-3d/AGENTS.md) | Detailed quantification of the average height, total volume, total area and the fraction of buildings at 90 m resolution at a global scale. |
 
-## License
+## Licence
 
-TODO(setup): the SPDX identifier, or `other` with a link to the terms. Say who
-holds the rights and what a reuser has to attribute.
+All three products are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) according to DLR's dataset pages and ISO 19139 records; the attribution and citation DLR asks for are in each collection README.
 
 ## Provenance
 
-TODO(setup): where the data came from. Say whether this catalog is the official
-publication from the producing organization, or a mirror of someone else's data.
-If it is a mirror, link the upstream and say how often it syncs.
-
-## Access
-
-TODO(setup): one query someone can run without downloading anything, against a
-real published file. Run it before you paste it.
-
-```sql
--- Example shape. Replace the URL and the columns with your own.
-INSTALL spatial; LOAD spatial; INSTALL httpfs; LOAD httpfs;
-SELECT count(*) FROM 'https://example.invalid/prefix/collection/data.parquet';
-```
+- Producer: German Aerospace Center (DLR), Earth Observation Center (EOC), WSF Team. Original files: [download.geoservice.dlr.de](https://download.geoservice.dlr.de/WSF2019/files/) (the `WSF2019`, `WSF_EVO` and `WSF3D` folders).
+- DLR's server sends no CORS headers, so this mirror hosts byte-for-byte copies of the GeoTIFFs on Source Cooperative. The one exception is the WSF Evolution IDC score (575 GB), linked in place.
+- Related: the [GHSL catalog](https://data.source.coop/nlebovits/ghsl/catalog.json), the European Commission's Global Human Settlement Layer, an independent settlement product.
+- Maintained at https://github.com/portolan-mirrors/dlr-wsf; a weekly job checks DLR's folders and republishes what changed.

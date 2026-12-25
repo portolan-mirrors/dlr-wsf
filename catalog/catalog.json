@@ -2,15 +2,22 @@
   "type": "Catalog",
   "stac_version": "1.1.0",
   "stac_extensions": [
-    "https://schemas.portolan-sdi.org/portolan/v0.2.0/schema.json"
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
   ],
-  "id": "example-catalog",
-  "title": "Example Catalog",
-  "description": "TODO(setup): one or two sentences saying what this catalog holds, who produced the data, and who it is for. A person and an agent both read this first.",
+  "id": "dlr-wsf",
+  "title": "DLR World Settlement Footprint (WSF)",
+  "description": "A Portolan mirror of the German Aerospace Center's [World Settlement Footprint](https://geoservice.dlr.de/web/datasets/wsf_2019) suite: WSF 2019 (10 m settlement extent), WSF Evolution (30 m, year of settlement 1985-2015) and WSF 3D (90 m building area, fraction, height and volume). One collection per product, one item per DLR tile, with CORS-enabled copies of DLR's cloud-optimized GeoTIFFs, an item index and a global overview per product. CC BY 4.0, (c) DLR. Read the [agent guide](AGENTS.md) before you query.",
+  "updated": "2026-12-25T05:48:16Z",
   "links": [
     {
       "rel": "root",
       "href": "./catalog.json",
+      "type": "application/json",
+      "title": "DLR World Settlement Footprint (WSF)"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/catalog.json",
       "type": "application/json"
     },
     {
@@ -26,14 +33,58 @@
       "title": "Catalog agent guide"
     },
     {
+      "rel": "child",
+      "href": "./wsf-2019/collection.json",
+      "type": "application/json",
+      "title": "World Settlement Footprint (WSF) 2019"
+    },
+    {
+      "rel": "child",
+      "href": "./wsf-evolution/collection.json",
+      "type": "application/json",
+      "title": "World Settlement Footprint (WSF) Evolution 1985-2015"
+    },
+    {
+      "rel": "child",
+      "href": "./wsf-3d/collection.json",
+      "type": "application/json",
+      "title": "World Settlement Footprint (WSF) 3D, 90 m"
+    },
+    {
+      "rel": "related",
+      "href": "https://data.source.coop/nlebovits/ghsl/catalog.json",
+      "type": "application/json",
+      "title": "GHSL (Global Human Settlement Layer), a related Portolan catalog"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/catalog.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
       "rel": "vcs",
-      "href": "https://github.com/TODO(setup)",
+      "href": "https://github.com/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
-      "href": "https://github.com/TODO(setup)/issues",
-      "title": "Issue tracker"
+      "href": "https://github.com/portolan-mirrors/dlr-wsf/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
     }
   ]
 }

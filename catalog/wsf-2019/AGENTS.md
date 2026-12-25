@@ -42,8 +42,9 @@ import duckdb, numpy as np, rasterio
 from rasterio.windows import from_bounds
 href = duckdb.sql("""SELECT assets.data.href FROM read_parquet(
     'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet')
-    WHERE id = 'WSF2019_v1_36_-2'""").fetchone()[0]
-with rasterio.open(href) as src:
+    WHERE id = 'WSF2019_v1_36_-2'""").fetchall()[0][0]
+# The files are public over HTTPS: aws_unsigned keeps a stale AWS profile out of it.
+with rasterio.Env(aws_unsigned=True), rasterio.open(href) as src:
     win = from_bounds(36.65, -1.45, 37.10, -1.15, src.transform).round_offsets().round_lengths()
     a = src.read(1, window=win)
     t = src.window_transform(win)
@@ -52,6 +53,9 @@ km2 = abs(t.a) * 111.32 * np.cos(np.radians(lat)) * abs(t.e) * 110.574
 settled = float(((a == 255).sum(axis=1) * km2).sum())
 print(f'{settled:.1f} km2 settled of {float(km2.sum()) * a.shape[1]:.1f} km2')
 ```
+
+On 2026-12-25 this printed `339.5 km2 settled of 1661.4 km2`: about a fifth
+of the box is settled.
 
 ## Provenance
 

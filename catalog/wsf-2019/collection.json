@@ -1,0 +1,589 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/classification/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/raster/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/scientific/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+  ],
+  "id": "wsf-2019",
+  "title": "World Settlement Footprint (WSF) 2019",
+  "description": "DLR's [WSF 2019](https://geoservice.dlr.de/web/datasets/wsf_2019) is a 10 m resolution binary mask outlining the extent of human settlements globally derived by means of 2019 multitemporal Sentinel-1 and Sentinel-2 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. The item `wsf-2019-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.",
+  "keywords": [
+    "settlement",
+    "urbanization",
+    "built-up",
+    "human settlements",
+    "WSF",
+    "World Settlement Footprint",
+    "DLR",
+    "Sentinel-1",
+    "Sentinel-2",
+    "Copernicus",
+    "10 m",
+    "global",
+    "2019"
+  ],
+  "license": "CC-BY-4.0",
+  "providers": [
+    {
+      "name": "German Aerospace Center (DLR), Earth Observation Center (EOC), WSF Team",
+      "roles": [
+        "producer",
+        "processor",
+        "licensor"
+      ],
+      "url": "https://www.dlr.de/en/eoc",
+      "description": "DLR's dataset pages name the WSF Team at DLR/EOC Land Surface Dynamics as producer and processor; the ISO 19139 records give the copyright as DLR and the licence as CC BY 4.0. DLR serves the original files on download.geoservice.dlr.de, and STAC, WMS and CSW services at https://geoservice.dlr.de/web/."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/dlr-wsf",
+      "email": "nissim@radiant.earth",
+      "description": "Hosts this catalog and byte-for-byte copies of DLR's GeoTIFFs on Source Cooperative, because DLR's server sends no CORS headers. Metadata is maintained at https://github.com/portolan-mirrors/dlr-wsf."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "WSF Team, DLR",
+      "organization": "German Aerospace Center (DLR)",
+      "roles": [
+        "producer"
+      ],
+      "emails": [
+        {
+          "value": "mattia.marconcini@dlr.de"
+        }
+      ]
+    },
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180.0,
+          -60.010066,
+          180.0,
+          78.010059
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2019-01-01T00:00:00Z",
+          "2019-12-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-25T05:48:16Z",
+  "wsf:source_updated": "2022-08-16T13:16:26Z",
+  "wsf:released": "2021-11-01",
+  "sci:doi": "10.15489/twg5xsnquw84",
+  "sci:citation": "German Aerospace Center. (2023). World Settlement Footprint (WSF) 2019 - Sentinel-1/2 - Global [Dataset]. German Aerospace Center (DLR). https://doi.org/10.15489/TWG5XSNQUW84",
+  "sci:publications": [
+    {
+      "citation": "Marconcini, M., Metz-Marconcini, A., Esch, T., Gorelick, N. (2021). Understanding Current Trends in Global Urbanisation - The World Settlement Footprint suite. GI_Forum, 1, 33-38. https://doi.org/10.1553/giscience2021_01_s33",
+      "doi": "10.1553/giscience2021_01_s33"
+    }
+  ],
+  "summaries": {
+    "proj:code": [
+      "EPSG:4326"
+    ],
+    "gsd": [
+      10
+    ]
+  },
+  "item_assets": {
+    "data": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "Mirrored COG tile",
+      "data_type": "uint8",
+      "raster:sampling": "area",
+      "classification:classes": [
+        {
+          "value": 255,
+          "name": "settlement",
+          "title": "Settlement",
+          "color_hint": "D7301F",
+          "description": "Settlements (DLR README: value 255)."
+        },
+        {
+          "value": 0,
+          "name": "non_settlement",
+          "title": "Not settlement",
+          "description": "All other pixels (DLR README: value 0)."
+        }
+      ]
+    },
+    "source": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "source"
+      ],
+      "title": "Original tile on DLR's server"
+    },
+    "thumbnail": {
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Tile thumbnail by DLR"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "DLR World Settlement Footprint (WSF)"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "DLR World Settlement Footprint (WSF)"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "via",
+      "href": "https://geoservice.dlr.de/web/datasets/wsf_2019",
+      "type": "text/html",
+      "title": "WSF 2019 dataset page at the DLR EOC Geoservice"
+    },
+    {
+      "rel": "via",
+      "href": "https://download.geoservice.dlr.de/WSF2019/files/",
+      "type": "text/html",
+      "title": "DLR's download folder (the files this mirror copies)"
+    },
+    {
+      "rel": "describedby",
+      "href": "https://geoservice.dlr.de/catalogue/srv/api/records/cbc6cb05-1245-41f9-a866-051119441187/formatters/xml",
+      "type": "application/xml",
+      "title": "DLR's ISO 19139 metadata record"
+    },
+    {
+      "rel": "cite-as",
+      "href": "https://doi.org/10.15489/twg5xsnquw84",
+      "type": "text/html",
+      "title": "Citation DOI"
+    },
+    {
+      "rel": "canonical",
+      "href": "https://geoservice.dlr.de/eoc/ogc/stac/v1/collections/WSF_2019",
+      "type": "application/json",
+      "title": "The same collection in DLR's own STAC API"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/collection.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/dlr-wsf/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/dlr-wsf",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w180/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W180 (14 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w140/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W140 (54 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w100/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W100 (63 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w060/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W060 (77 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70w020/catalog.json",
+      "type": "application/json",
+      "title": "Block N70W020 (12 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e020/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E020 (23 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e060/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E060 (61 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e100/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E100 (59 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n70e140/catalog.json",
+      "type": "application/json",
+      "title": "Block N70E140 (31 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w180/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W180 (122 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w140/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W140 (311 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w100/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W100 (335 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w060/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W060 (79 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30w020/catalog.json",
+      "type": "application/json",
+      "title": "Block N30W020 (244 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e020/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E020 (390 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e060/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E060 (400 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e100/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E100 (383 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./n30e140/catalog.json",
+      "type": "application/json",
+      "title": "Block N30E140 (174 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w180/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W180 (32 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w140/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W140 (42 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W100 (217 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w060/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W060 (84 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10w020/catalog.json",
+      "type": "application/json",
+      "title": "Block S10W020 (281 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e020/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E020 (317 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e060/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E060 (170 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e100/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E100 (250 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s10e140/catalog.json",
+      "type": "application/json",
+      "title": "Block S10E140 (85 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w180/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W180 (40 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w140/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W140 (8 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W100 (141 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w060/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W060 (117 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50w020/catalog.json",
+      "type": "application/json",
+      "title": "Block S50W020 (49 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e020/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E020 (142 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e060/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E060 (6 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e100/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E100 (145 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s50e140/catalog.json",
+      "type": "application/json",
+      "title": "Block S50E140 (147 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90w100/catalog.json",
+      "type": "application/json",
+      "title": "Block S90W100 (18 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90w060/catalog.json",
+      "type": "application/json",
+      "title": "Block S90W060 (9 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90w020/catalog.json",
+      "type": "application/json",
+      "title": "Block S90W020 (1 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90e060/catalog.json",
+      "type": "application/json",
+      "title": "Block S90E060 (1 tiles)"
+    },
+    {
+      "rel": "child",
+      "href": "./s90e140/catalog.json",
+      "type": "application/json",
+      "title": "Block S90E140 (4 tiles)"
+    },
+    {
+      "rel": "item",
+      "href": "./wsf-2019-global/wsf-2019-global.json",
+      "type": "application/geo+json",
+      "title": "DLR's global mosaic"
+    }
+  ],
+  "assets": {
+    "items": {
+      "href": "./items.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "collection-mirror"
+      ],
+      "title": "Item index (stac-geoparquet)",
+      "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
+      "file:size": 874244,
+      "file:checksum": "12207adaf9e91a10522f1273234815dfc8bd634228e6d58d9bbb9c1d3faa543238bc"
+    },
+    "style": {
+      "href": "./styles/default.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Global overview over a grey basemap",
+      "file:size": 1083,
+      "file:checksum": "1220ccd3a91e0ab8650fbf03f9cc01c5062633aa26dad4ef4f9fb3064badf29bb0e5"
+    },
+    "overview": {
+      "href": "./overview.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "overview",
+        "visual"
+      ],
+      "title": "Global overview, 0.011499 degree, built by this mirror",
+      "description": "DLR's WSF 2019 global mosaic at one of its internal overview levels, whose pixels are the mean of the 0/255 mask: the settled share of the pixel's area times 255. Painted red; alpha is 0 where nothing is settled and rises from 96 to 255 with the settled share (96 + 2 x value). A picture for maps: use the tiles or the mosaic for analysis.",
+      "file:size": 23588827,
+      "file:checksum": "1220e259d9efbd923fad9f4c01138e25bfd4f93f41a91ce0674419f1073fbee5c6c2",
+      "start_datetime": "2019-01-01T00:00:00Z",
+      "end_datetime": "2019-12-31T23:59:59Z",
+      "proj:code": "EPSG:4326",
+      "proj:shape": [
+        12003,
+        31310
+      ],
+      "proj:transform": [
+        0.011498567615342,
+        0.0,
+        -180.01007601815968,
+        0.0,
+        -0.011498802357125,
+        78.0100585990529
+      ],
+      "data_type": "uint8",
+      "raster:sampling": "area",
+      "bands": [
+        {
+          "name": "red",
+          "description": "Red, constant"
+        },
+        {
+          "name": "green",
+          "description": "Green, constant"
+        },
+        {
+          "name": "blue",
+          "description": "Blue, constant"
+        },
+        {
+          "name": "alpha",
+          "description": "0 where nothing is settled, else 96 + 2 x (settled share x 255)"
+        }
+      ]
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Thumbnail",
+      "description": "the Ganges plain, northern India: the collection's global overview over Esri World Light Gray. Rendered by tools/make_thumbnail.py.",
+      "file:size": 955027,
+      "file:checksum": "12209cb05facb1d01ce11df30b138c39ba4ec1d0c0be78eef826607ce765b72c5310"
+    },
+    "readme-wsf2019": {
+      "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/data/WSF2019_README.txt",
+      "type": "text/plain",
+      "roles": [
+        "metadata"
+      ],
+      "title": "DLR WSF2019_README.txt (copied)",
+      "description": "DLR's own README, copied from https://download.geoservice.dlr.de/WSF2019/files/WSF2019_README.txt.",
+      "file:size": 1200,
+      "file:checksum": "12202004380c0b5b350993abbad06d52ececfb1f7afd375aedd15a132232a3dd2a1d"
+    }
+  }
+}
