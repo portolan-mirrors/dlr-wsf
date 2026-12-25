@@ -49,8 +49,8 @@ Evolution IDC score (about 0.6 TB): items link it in place with a `related` link
 
 DLR answers HTTP 429 when one client sends too much: a header scan and a
 copy at once tripped it. `tools/upstream.py` paces every request
-(`DLR_RATE`, default 25 per second), caps connections (`DLR_CONNECTIONS`,
-default 16) and pauses every thread on a 429; the HTTP adapter never retries a
+(`DLR_RATE`, default 10 per second), caps connections (`DLR_CONNECTIONS`,
+default 4) and pauses every thread on a 429; the HTTP adapter never retries a
 429 itself (it did once, and turned throttling into a storm). The first copy
 ran with `DLR_RATE=5 DLR_CONNECTIONS=4` at 11 to 18 MB/s with no 429, about
 two hours for 62 GB. Do not raise these, and do not spread a copy over

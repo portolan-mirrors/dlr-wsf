@@ -47,12 +47,14 @@ WORKERS = 16
 # DLR's server answers 429 when one client holds too many connections: a
 # header scan and a copy at once (well over 100 requests in flight) tripped
 # it on 2026-12-25, while 16 parallel HEADs at 68 requests/s did not. Every
-# request to DLR from this process takes one of these slots.
-DLR_SLOTS = threading.BoundedSemaphore(int(os.environ.get("DLR_CONNECTIONS", "16")))
+# request to DLR from this process takes one of these slots. The defaults
+# (4 slots, 10 requests/s) are close to what the first full copy used
+# without a single 429 (4 slots, 5 requests/s, 11 to 18 MB/s).
+DLR_SLOTS = threading.BoundedSemaphore(int(os.environ.get("DLR_CONNECTIONS", "4")))
 # It also rate-limits: 16 clients at 60 small GETs/s drew a first 429. Every
 # request from this process is spaced to at most DLR_RATE per second. GDAL's
 # own reads (read_header) bypass this, so headers run on HEADER_WORKERS only.
-DLR_RATE = float(os.environ.get("DLR_RATE", "25"))
+DLR_RATE = float(os.environ.get("DLR_RATE", "10"))
 HEADER_WORKERS = 6
 THROTTLE_ATTEMPTS = 8
 _pace_lock = threading.Lock()

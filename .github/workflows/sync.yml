@@ -48,7 +48,9 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # DLR throttles a client to a few MB/s; a 30 GB change takes hours.
+    # The first copy ran at 11 to 18 MB/s (AGENTS.md, "DLR throttles"), so the
+    # 30 GB cap takes under an hour; the rest is room for 429 pauses, a
+    # monthly HEAD of every file and the rebuild.
     timeout-minutes: 360
     permissions:
       contents: read
