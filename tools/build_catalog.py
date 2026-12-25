@@ -145,6 +145,10 @@ def deg(v: float, pos: str, neg: str) -> str:
     return f"{abs(v):g}°{pos if v >= 0 else neg}"
 
 
+def lower_first(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
 def tile_title(collection: str, tile: str) -> str:
     """A readable name for a tile: its corner (2 x 2 degree tiles) or its
     extent (WSF 3D's 1 x 1 degree tiles)."""
@@ -321,7 +325,7 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
         "bbox": bbox,
         "geometry": polygon(bbox),
         "properties": {
-            "title": f"{prod['short']}, {tile_title(collection, tile).lower()} ({tile})",
+            "title": f"{prod['short']}, {lower_first(tile_title(collection, tile))} ({tile})",
             "datetime": None,
             "start_datetime": prod["start"],
             "end_datetime": prod["end"],

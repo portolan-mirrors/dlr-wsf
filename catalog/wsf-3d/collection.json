@@ -568,8 +568,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 341290,
-      "file:checksum": "1220867be5f372d5318c04bd7f9bb2b40aad229723bab3f92bfb666c1307adb8babd"
+      "file:size": 341287,
+      "file:checksum": "1220abf71a6e502c85f76766df305907053a7a8ef600ea1251e1b7d0007ad1c6362e"
     },
     "style": {
       "href": "./styles/default.json",
