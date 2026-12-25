@@ -8,10 +8,10 @@ collection (``work/state/<collection>.json``) that records, per upstream file:
   nginx's ETag is ``<mtime hex>-<size hex>``, so it moves whenever DLR
   replaces a file. It is not a content hash.
 - ``kind``: ``copy`` for files this mirror hosts (DLR serves no CORS headers,
-  so a browser cannot read DLR's copy); ``link`` for files an asset links in
-  place (DLR's PNG and JPEG thumbnails), which are hashed but not copied;
-  ``ref`` for files only a link points at (the IDC score, about 0.6 TB, too large to
-  copy or to hash), which carry size and ETag only.
+  so a browser cannot read DLR's copy): the tiles, mosaics, READMEs and, since
+  2026-12-25, DLR's PNG and JPEG thumbnails; ``ref`` for files only a link
+  points at (the IDC score, about 0.6 TB, an upstream auxiliary file this
+  mirror deliberately does not copy or hash), which carry size and ETag only.
 - ``sha256`` and ``hashed_etag``: the digest of the bytes, and the ETag they
   had when hashed (tools/mirror_data.py fills both).
 - ``mirrored_etag``: the ETag of the bytes copied to the bucket (``copy`` only).
@@ -258,7 +258,7 @@ def discover(collection: str, known: dict[str, dict] | None = None) -> dict[str,
                 add(base + n, "copy", "tile", rows[n], tile)
                 thumb = f"{tile}_thumbnail.png"
                 if thumb in rows:
-                    add(base + thumb, "link", "thumb", rows[thumb], tile)
+                    add(base + thumb, "copy", "thumb", rows[thumb], tile)
         for n in ("WSF2019_cog.tif", "WSF2019_README.txt"):
             if n in rows:
                 add(base + n, "copy", "global" if n.endswith(".tif") else "doc", rows[n])
@@ -275,7 +275,7 @@ def discover(collection: str, known: dict[str, dict] | None = None) -> dict[str,
             if m := EVO_DIR.match(n):
                 tile = m[1]
                 add(f"{base}{tile}/{tile}.tif", "copy", "tile", rows[n], tile)
-                add(f"{base}{tile}/{tile}_thumbnail.png", "link", "thumb", rows[n], tile)
+                add(f"{base}{tile}/{tile}_thumbnail.png", "copy", "thumb", rows[n], tile)
         for n in ("WSFevolution_cog.tif", "WSFevolution_README.txt"):
             if n in rows:
                 add(base + n, "copy", "global" if n.endswith(".tif") else "doc", rows[n])
@@ -305,7 +305,9 @@ def discover(collection: str, known: dict[str, dict] | None = None) -> dict[str,
         for d, date in sorted(dirs.items()):
             if d not in listed:
                 for rel, e in by_dir[d]:
-                    add(rel, e["kind"], e["role"], date, e.get("tile"), e.get("layer"))
+                    # A thumbnail recorded as "link" before thumbnails were copied.
+                    kind = "copy" if e["role"] == "thumb" else e["kind"]
+                    add(rel, kind, e["role"], date, e.get("tile"), e.get("layer"))
                 continue
             names = listed[d]
             for layer in WSF3D_LAYERS:
@@ -314,7 +316,7 @@ def discover(collection: str, known: dict[str, dict] | None = None) -> dict[str,
                     add(f"{base}tiles/{d}/{n}", "copy", "tile", date, d, layer)
             n = f"WSF3D_V02_{d}_BuildingArea_thumbnail.jpg"
             if n in names:
-                add(f"{base}tiles/{d}/{n}", "link", "thumb", date, d)
+                add(f"{base}tiles/{d}/{n}", "copy", "thumb", date, d)
         for n, date in listing(base + "global/"):
             if n.startswith("WSF3D_V02_") and n.endswith(".tif"):
                 add(f"{base}global/{n}", "copy", "global", date,

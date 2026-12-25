@@ -41,9 +41,13 @@ Contact: nissim@radiant.earth.
 
 DLR's server (`download.geoservice.dlr.de`) answers ranged GETs and serves
 valid COGs, but sends no CORS headers, so a browser cannot read them. The
-mirror copies every tile, global mosaic and README byte for byte to
-`<prefix>/<collection>/data/` (about 62 GB). The one exception is the WSF
-Evolution IDC score (about 0.6 TB): items link it in place with a `related` link.
+mirror copies every tile, global mosaic, README and tile thumbnail byte for
+byte to `<prefix>/<collection>/data/` (about 62 GB); DLR's originals stay as
+`source` and `thumbnail-source` assets. The one exception is the WSF Evolution
+IDC score (about 0.6 TB): an upstream auxiliary file, deliberately not mirrored.
+Items name it in a `related` link with `wsf:upstream_auxiliary: true`, never in
+an asset, and a browser cannot read it on DLR's server (no CORS). Do not turn it
+into an asset or copy it without the maintainer's decision.
 
 ### DLR throttles
 

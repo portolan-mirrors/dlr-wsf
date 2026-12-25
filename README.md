@@ -31,11 +31,16 @@ asks for. The code in this repository is under the [LICENSE](LICENSE).
 
 DLR's download server serves valid cloud-optimized GeoTIFFs and answers
 ranged requests, but it sends no CORS headers, so a browser cannot read them.
-This mirror therefore copies the GeoTIFFs and READMEs byte for byte to Source
-Cooperative (about 62 GB), next to the catalog, and records the sha256 of
-each. Every item also links DLR's original as a `source` asset. The WSF
-Evolution Input Data Consistency score (about 0.6 TB) is too large to copy: items
-link it in place.
+This mirror therefore copies the GeoTIFFs, READMEs and DLR's tile thumbnails
+byte for byte to Source Cooperative (about 62 GB), next to the catalog, and
+records the sha256 of each. Every item also links DLR's originals as `source`
+assets (`source`, `thumbnail-source`).
+
+The one exception is the WSF Evolution Input Data Consistency (IDC) score
+(5,138 tiles, about 0.6 TB). It is an **upstream auxiliary file, not mirrored**:
+each item names it in a `related` link marked `wsf:upstream_auxiliary: true`,
+not in an asset. It lives only on DLR's server, which sends no CORS headers,
+so a browser cannot read it; Python, R and GDAL can.
 
 ## How this mirror stays current
 

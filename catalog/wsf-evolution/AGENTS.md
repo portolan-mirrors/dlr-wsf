@@ -16,8 +16,10 @@ share. DLR's statements are quoted with their source.
   per-tile folder (`WSFevolution_v1_<lon>_<lat>/`, written in 2022 by GDAL's
   COG driver), which DLR's own STAC items point at. The copy at the top of
   DLR's folder (2021) has the same pixels in 256 px blocks.
-- Each item has a `related` link to its tile of DLR's Input Data Consistency
-  (IDC) score, linked in place (no CORS): 31 bands, `IDC_Score_1985` to
+- Each item has a `related` link (with `wsf:upstream_auxiliary: true`) to its
+  tile of DLR's Input Data Consistency (IDC) score. It is an upstream auxiliary
+  file, not an asset: this mirror does not copy it, and DLR's server sends no
+  CORS headers, so a browser cannot read it; Python, R and GDAL can. 31 bands, `IDC_Score_1985` to
   `IDC_Score_2015`. DLR: "Values range from 6 to 1 with: 6) very good; 5)
   good; 4) fair; 3) moderate; 2) low; 1) very low." Use it to judge a year's
   growth before you trust it.

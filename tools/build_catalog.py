@@ -279,16 +279,21 @@ def source_asset(e: dict, what: str) -> dict:
             **file_fields(e)}
 
 
-def thumb_asset(e: dict | None) -> dict:
+def thumb_asset(collection: str, rel: str | None, e: dict | None) -> dict:
     if not e:
         return {}
     kind = "image/png" if e["url"].endswith(".png") else "image/jpeg"
-    return {"thumbnail": {"href": e["url"], "type": kind, "roles": ["thumbnail"],
-                          "title": "Tile thumbnail by DLR (linked in place)",
-                          "description": ("DLR's own preview image of this tile, on DLR's "
-                                          "server. Without CORS headers a browser can show "
-                                          "it, but a script cannot read its pixels."),
-                          **file_fields(e)}}
+    return {"thumbnail": {"href": f"{PUBLIC}/{data_key(collection, rel, e)}", "type": kind,
+                          "roles": ["thumbnail"],
+                          "title": "Tile thumbnail by DLR (mirrored)",
+                          "description": ("DLR's own preview image of this tile, copied byte for "
+                                          "byte (same checksum) and served with CORS."),
+                          **file_fields(e)},
+            "thumbnail-source": {"href": e["url"], "type": kind, "roles": ["source"],
+                                 "title": "Tile thumbnail on DLR's download server (the original)",
+                                 "description": ("The image this mirror copied byte for byte. "
+                                                 "DLR's server sends no CORS headers."),
+                                 **file_fields(e)}}
 
 
 def tiles_of(collection: str, state: dict) -> dict[str, dict[str, tuple[str, dict]]]:
@@ -335,14 +340,19 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
         assets["source"] = source_asset(e, "This tile")
         renders = item_renders(collection, {"data": ""}) if collection == "wsf-evolution" else {}
         bbox = clamp_bbox(hdr["bounds"])
-    assets.update(thumb_asset(files.get("thumb", (None, None))[1]))
+    assets.update(thumb_asset(collection, *files.get("thumb", (None, None))))
     extra_links = []
     if "idc" in files:
         ie = files["idc"][1]
+        # An upstream auxiliary link, not an asset: the IDC score (about 0.6 TB
+        # in all) is deliberately not mirrored, and DLR sends no CORS headers,
+        # so a browser cannot read it. Python, R and GDAL can.
         extra_links.append({
             "rel": "related", "href": ie["url"], "type": COG,
-            "title": ("Input Data Consistency (IDC) score of this tile, 1985-2015: DLR COG, 31 "
-                      f"bands, {ie['size'] / 1e6:.0f} MB, linked in place without CORS")})
+            "title": ("Upstream auxiliary, not mirrored and not browser-readable (DLR sends no "
+                      "CORS headers): Input Data Consistency (IDC) score of this tile, "
+                      f"1985-2015, DLR COG, 31 bands, {ie['size'] / 1e6:.0f} MB"),
+            "wsf:upstream_auxiliary": True})
     exts = [PORTOLAN, EXT["proj"], EXT["file"], EXT["raster"]]
     if collection == "wsf-2019":
         exts.append(EXT["classification"])
@@ -606,8 +616,10 @@ def describe(collection: str) -> str:
             "copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` "
             "asset. ")
     if collection == "wsf-evolution":
-        text += ("Each item also links, in place, DLR's Input Data Consistency (IDC) score "
-                 "of its tile, which rates the Landsat input of each year. ")
+        text += ("Each item also has an upstream auxiliary link (not an asset) to DLR's Input "
+                 "Data Consistency (IDC) score of its tile, which rates the Landsat input of "
+                 "each year. The IDC score is not mirrored and stays on DLR's server, which "
+                 "sends no CORS headers, so a browser cannot read it. ")
     if collection == "wsf-3d":
         text += ("DLR's `tiles/` folder holds only some 1 x 1 degree tiles; the four global "
                  f"mosaics, on the item `{global_id(collection)}`, cover the world. ")
@@ -641,7 +653,9 @@ def collection_for(collection: str, state: dict, union: list[float], blocks: lis
                                 "title": "Mirrored COG tile", **fields},
                        "source": {"type": COG, "roles": ["source"],
                                   "title": "Original tile on DLR's server"}}
-    item_assets["thumbnail"] = {"roles": ["thumbnail"], "title": "Tile thumbnail by DLR"}
+    item_assets["thumbnail"] = {"roles": ["thumbnail"], "title": "Tile thumbnail by DLR (mirrored)"}
+    item_assets["thumbnail-source"] = {"roles": ["source"],
+                                       "title": "Tile thumbnail on DLR's download server"}
     # The global item's assets, so its class lists and bands are declared too.
     for key, a in global_assets(collection, state).items():
         item_assets[key] = {k: v for k, v in a.items()
@@ -815,7 +829,8 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
         f"{'s, one COG per layer' if collection == 'wsf-3d' else ''} (mirrored, with DLR's "
         "original as a `source` asset).", "",
         "Every item lists its own files: the mirrored COG (`data` role), DLR's original "
-        "(`source` role, same checksum) and DLR's thumbnail.", "",
+        "(`source` role, same checksum), and DLR's thumbnail, mirrored (`thumbnail`) with "
+        "its original (`thumbnail-source`, `source` role).", "",
         "## Provenance", "",
         f"- Source: [{prod['short']} on the DLR EOC Geoservice]({prod['page']}), files from "
         f"[{upstream.HOST}/{prod['dlr_dir']}]({upstream.HOST}/{prod['dlr_dir']}).",
@@ -829,10 +844,11 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
     ]
     if collection == "wsf-evolution":
         n, gb = idc_stats(state)
-        lines.append(f"- The IDC score ({n:,} tiles, {gb:.0f} GB) is linked in place on DLR's "
-                     "server, from a `related` link on each item: copying it is over this "
-                     "mirror's upload budget. It is range-readable but sends no CORS headers, "
-                     "so read it from Python, R or GDAL, not a browser. Its bands are "
+        lines.append(f"- The IDC score ({n:,} tiles, {gb:.0f} GB) is an upstream auxiliary "
+                     "file: it is not mirrored and lives only on DLR's server, named by a "
+                     "`related` link (with `wsf:upstream_auxiliary: true`) on each item, not "
+                     "by an asset. DLR's server is range-readable but sends no CORS headers, "
+                     "so a browser cannot read it; read it from Python, R or GDAL. Its bands are "
                      "`IDC_Score_1985` to `IDC_Score_2015`; DLR: \"Values range from 6 to 1 "
                      "with: 6) very good; 5) good; 4) fair; 3) moderate; 2) low; 1) very low.\"")
         lines.append("- DLR keeps two copies of each Evolution tile: one at the top of the "
@@ -903,8 +919,10 @@ def root_readme(states: dict) -> str:
         "- DLR's server serves valid cloud-optimized GeoTIFFs and answers ranged GETs, but "
         "sends no CORS headers (measured 2026-12-25), so a browser cannot read them. This "
         "mirror therefore hosts byte-for-byte copies of the GeoTIFFs and READMEs on Source "
-        "Cooperative, which serves CORS. The one exception is the WSF Evolution IDC score "
-        f"({n:,} tiles, {gb:.0f} GB), linked in place.",
+        "Cooperative, which serves CORS, including DLR's tile thumbnails. The one exception "
+        f"is the WSF Evolution IDC score ({n:,} tiles, {gb:.0f} GB), an upstream auxiliary "
+        "file that is not mirrored: items name it in a `related` link, not an asset, and a "
+        "browser cannot read it on DLR's server.",
         f"- Related: the [GHSL catalog]({GHSL}), the European Commission's Global Human "
         "Settlement Layer, an independent settlement product.",
         "- Maintained at https://github.com/portolan-mirrors/dlr-wsf; a weekly job checks "

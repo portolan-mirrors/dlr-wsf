@@ -13,9 +13,9 @@ It holds three collections, one per DLR product:
 
 | Collection | Item asset keys | Values (DLR's READMEs) |
 |---|---|---|
-| [`wsf-2019`](wsf-2019/AGENTS.md) | `data`, `source`, `thumbnail` | 255 settlement, 0 everything else |
-| [`wsf-evolution`](wsf-evolution/AGENTS.md) | `data`, `source`, `thumbnail` | 1985 to 2015, the estimated year of settlement detection; 0 is no data |
-| [`wsf-3d`](wsf-3d/AGENTS.md) | `building-area`, `building-fraction`, `building-height`, `building-volume`, each with a `-source`, and `thumbnail` | m², %, m (stored x 10 as Int16), m³ |
+| [`wsf-2019`](wsf-2019/AGENTS.md) | `data`, `source`, `thumbnail`, `thumbnail-source` | 255 settlement, 0 everything else |
+| [`wsf-evolution`](wsf-evolution/AGENTS.md) | `data`, `source`, `thumbnail`, `thumbnail-source` | 1985 to 2015, the estimated year of settlement detection; 0 is no data |
+| [`wsf-3d`](wsf-3d/AGENTS.md) | `building-area`, `building-fraction`, `building-height`, `building-volume`, each with a `-source`, `thumbnail` and `thumbnail-source` | m², %, m (stored x 10 as Int16), m³ |
 
 Each collection has an item per DLR tile, one more item, `<collection>-global`,
 for DLR's global mosaic (asset `global`, or `global-building-*` in `wsf-3d`),
@@ -78,7 +78,8 @@ the world and its asset keys differ from a tile's.
 - **WSF 3D `tiles/` is partial.** DLR's tile folder holds only some 1 x 1
   degree tiles; the four global mosaics cover the world. Count the items with
   the query above before you assume a tile exists.
-- **DLR's originals have no CORS.** The `source` assets and the IDC score links
+- **DLR's originals have no CORS.** The `source` and `thumbnail-source` assets
+  and the IDC score links (upstream auxiliary, not mirrored)
   point at `download.geoservice.dlr.de`, which a browser cannot read. Use them
   from Python, R or GDAL, and stay slow: DLR answers HTTP 429 to a client that
   sends too much.

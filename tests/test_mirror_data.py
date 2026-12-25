@@ -328,6 +328,25 @@ for cr in ("bytes 0-9/999", "bytes 0-7/8"):
         check(len(calls) == 1, f"a changed total size ({cr}) stops after one request")
 upstream.session = real_session
 
+# Thumbnails are copied (DLR sends no CORS headers); the IDC score is not.
+import build_catalog  # noqa: E402
+
+rel = "WSF_EVO/files/WSFevolution_v1_0_0/WSFevolution_v1_0_0_thumbnail.png"
+entry = {"url": f"{upstream.HOST}/{rel}", "size": 10, "sha256": "ab" * 32, "etag": "e",
+         "kind": "copy", "role": "thumb", "hashed_etag": "e"}
+th = build_catalog.thumb_asset("wsf-evolution", rel, entry)
+check(th["thumbnail"]["href"] == f"{build_catalog.PUBLIC}/wsf-evolution/data/"
+      "WSFevolution_v1_0_0/WSFevolution_v1_0_0_thumbnail.png",
+      "an item thumbnail points at the mirrored copy")
+check(th["thumbnail-source"]["href"] == entry["url"]
+      and th["thumbnail-source"]["roles"] == ["source"],
+      "DLR's thumbnail stays as a source asset")
+state = {"files": {rel: entry,
+                   "WSF_EVO/files/idcscore/IDC_Score_0_0.tif": {
+                       "kind": "ref", "role": "idc", "etag": "i", "size": 5}}}
+todo = upstream.pending(state)
+check(todo["copy"] == [rel], "a thumbnail not yet mirrored is pending a copy; the IDC score is not")
+
 if failures:
     raise SystemExit(f"FAILED: {len(failures)} check(s)")
 print("OK: mirror_data transfer")
