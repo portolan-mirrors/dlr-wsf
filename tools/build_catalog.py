@@ -68,7 +68,11 @@ def item_renders(collection: str, slugs: dict[str, str]) -> dict:
         r = RENDERS[collection][slugs[slug]]
         layer = P.PRODUCTS[collection]["layers"][slugs[slug]]
         unit = f" ({layer['unit']})" if layer.get("unit") else ""
-        render = {"title": f"{layer['title']}{unit}, {r['colormap_name']}",
+        gain = r.get("gain", 1)
+        # The real range the ramp spans, in the unit (the rescale is stored values).
+        lo, hi = r.get("lowest", r["rescale"][0]) * gain, r["rescale"][1] * gain
+        span = f", {lo:g} to {hi:g}{' ' + layer['unit'] if layer.get('unit') else ''}"
+        render = {"title": f"{layer['title']}{unit}, {r['colormap_name']}{span}",
                   "assets": [slug], "colormap_name": r["colormap_name"],
                   "rescale": [r["rescale"]], "nodata": r["nodata"]}
         if i == 0:
@@ -533,11 +537,18 @@ def global_item(collection: str, state: dict) -> dict:
                        max(b[2] for b in bounds), max(b[3] for b in bounds)])
     gid = global_id(collection)
     many = len(globals_) > 1
+    renders = {}
+    if collection in RENDERS:
+        renders = item_renders(collection, {
+            "global" + ("-" + re.sub(r"(?<!^)(?=[A-Z])", "-", e["layer"]).lower()
+                        if e.get("layer") else ""): e.get("layer") or ""
+            for e in globals_})
     return {
         "type": "Feature",
         "stac_version": "1.1.0",
         "stac_extensions": [PORTOLAN, EXT["proj"], EXT["file"], EXT["raster"]]
-        + ([EXT["classification"]] if collection == "wsf-2019" else []),
+        + ([EXT["classification"]] if collection == "wsf-2019" else [])
+        + ([EXT["render"]] if renders else []),
         "id": gid,
         "collection": collection,
         "bbox": bbox,
@@ -555,6 +566,7 @@ def global_item(collection: str, state: dict) -> dict:
             "gsd": prod["res_m"],
             "wsf:tile": "global",
             "wsf:source_updated": max(e["last_modified"] for e in globals_),
+            **({"renders": renders} if renders else {}),
         },
         "links": [
             {"rel": "root", "href": "../../catalog.json", "type": "application/json",

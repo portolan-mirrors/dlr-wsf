@@ -42,11 +42,11 @@ WINDOW_DEG = 0.1
 LIFT = 0.25
 
 
-def measure(collection: str, name: str) -> tuple[float, float]:
+def measure(collection: str, name: str) -> tuple[float, float, float]:
     """2nd and 98th percentile of the full-resolution values over built
     pixels. The mosaic's overviews are averages that dilute buildings with
-    empty land (building height's p98 is 4.9 m at 0.05 degrees and 48 m at
-    90 m), so the coarse level only picks where to look: SAMPLES windows of
+    empty land (building height's 98th percentile over built pixels was 4.9
+    m at 0.05 degrees and 15.6 m at full resolution in the 2026-12 run), so the coarse level only picks where to look: SAMPLES windows of
     WINDOW_DEG around built pixels drawn at random (seeded), read at full
     resolution."""
     import rasterio
@@ -57,6 +57,7 @@ def measure(collection: str, name: str) -> tuple[float, float]:
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="5"):
         with rasterio.open(url) as base:
             res0, factors, nodata = base.res[0], base.overviews(1), base.nodata
+            gain = base.scales[0]
             level = min(range(len(factors)), key=lambda i: abs(res0 * factors[i] - TARGET_DEG))
             f = factors[level]
             with rasterio.open(url, overview_level=level) as src:
@@ -73,20 +74,21 @@ def measure(collection: str, name: str) -> tuple[float, float]:
                     ok &= v != nodata
                 vals.append(v[ok])
     p2, p98 = np.percentile(np.concatenate(vals), [2, 98])
-    return float(p2), float(p98)
+    return float(p2), float(p98), float(gain)
 
 
 def main() -> int:
-    out = {"wsf-evolution": {"": {"colormap_name": "viridis", "rescale": [1985, 2015],
+    out = {"wsf-evolution": {"": {"colormap_name": "viridis", "rescale": [1985, 2015], "lowest": 1985,
                                   "nodata": 0, "basis": "DLR's documented years, 1985-2015"}}}
     layers = {}
     for layer in P.PRODUCTS["wsf-3d"]["layers"]:
-        p2, p98 = measure("wsf-3d", f"WSF3D_V02_{layer}.tif")
+        p2, p98, gain = measure("wsf-3d", f"WSF3D_V02_{layer}.tif")
         lo = p2 - LIFT / (1 - LIFT) * (p98 - p2)
         layers[layer] = {"colormap_name": "magma", "rescale": [round(lo, 1), round(p98, 1)],
-                         "nodata": 0,
+                         "nodata": 0, "gain": gain, "lowest": p2,
                          "basis": f"2nd to 98th percentile over built pixels ({p2:g} to {p98:g}), "
-                                  f"lower bound lifted so {p2:g} sits at {LIFT:.0%} of the ramp"}
+                                  f"lower bound lifted so {p2:g} sits at {LIFT:.0%} of the ramp; stored values, "
+                                  f"x {gain:g} for the unit"}
         print(f"wsf-3d {layer}: {layers[layer]['rescale']} ({layers[layer]['basis']})", flush=True)
     out["wsf-3d"] = layers
     OUT.write_text(json.dumps(out, indent=1) + "\n")
