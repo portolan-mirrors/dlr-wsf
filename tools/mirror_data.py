@@ -66,17 +66,28 @@ def data_key(collection: str, rel: str, entry: dict | None = None) -> str:
     return f"{collection}/data/{rel.split('/files/', 1)[1]}"
 
 
-def next_key(collection: str, rel: str, entry: dict, base_free: bool) -> str:
-    """Where a copy of ``entry`` at its current ETag goes.
+def candidate_keys(collection: str, rel: str, entry: dict, tries: int = 20):
+    """The keys a copy of ``entry`` at its current ETag may go to, in order.
 
-    The DLR path, only for a file never copied before whose key the bucket
-    does not hold (``base_free``); otherwise a key versioned by the ETag, so
-    no object a published catalog may name is ever overwritten.
+    DLR's path first, only for a file never copied before; then keys
+    versioned by the ETag (``v/<ETag>/``, ``v/<ETag>-2/``, ...). A key the
+    file used before is skipped. mirror_data writes with ``If-None-Match: *``
+    and moves to the next key when the bucket already holds one, so no object
+    a published catalog may name is ever overwritten.
     """
-    if base_free and not entry.get("mirrored_etag") and not entry.get("used_keys"):
-        return data_key(collection, rel)
+    used = set(entry.get("used_keys", []))
+    path = rel.split('/files/', 1)[1]
+    if not entry.get("mirrored_etag") and not used:
+        yield data_key(collection, rel)
     tag = re.sub(r"[^A-Za-z0-9-]", "", entry["etag"])
-    return f"{collection}/data/v/{tag}/{rel.split('/files/', 1)[1]}"
+    for n in range(1, tries + 1):
+        key = f"{collection}/data/v/{tag}{'' if n == 1 else f'-{n}'}/{path}"
+        if key not in used:
+            yield key
+
+
+class KeyTaken(RuntimeError):
+    """The bucket already holds an object at the key (HTTP 412)."""
 
 
 def key_free(client, bucket: str, key: str) -> bool:
@@ -104,7 +115,10 @@ def get_range(url: str, etag: str, start: int, end: int, size: int) -> bytes:
     so the server's answer is checked before its body is read."""
     for attempt in range(1, GET_ATTEMPTS + 1):
         try:
-            headers, data = upstream.request_range(url, start, end, size)
+            try:
+                headers, data = upstream.request_range(url, start, end, size)
+            except upstream.RangeChanged as exc:
+                raise ChangedUpstream(f"{url}: {exc}") from exc
             got = headers.get("ETag", "").strip('"')
             if got != etag:
                 raise ChangedUpstream(f"{url}: ETag is {got!r}, the state has {etag!r}")
@@ -134,6 +148,16 @@ def with_retries(what: str, call):
             time.sleep(min(60, 2 ** attempt))
 
 
+def conditional(key: str, call):
+    """A create-only write: KeyTaken if the bucket already holds ``key``."""
+    try:
+        return with_retries(key, call)
+    except Exception as exc:  # noqa: BLE001 - only a 412 is translated
+        if publish.status_of(exc) == 412:
+            raise KeyTaken(key) from exc
+        raise
+
+
 def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
     """Stream one file: return its sha256 hex; upload it when bucket is given."""
     url, etag, size = entry["url"], entry["etag"], entry["size"]
@@ -143,8 +167,8 @@ def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
         data = get_range(url, etag, 0, size - 1, size)
         digest.update(data)
         if bucket:
-            with_retries(key, lambda: client.put_object(
-                Bucket=bucket, Key=key, Body=data, ContentType=ctype))
+            conditional(key, lambda: client.put_object(
+                Bucket=bucket, Key=key, Body=data, ContentType=ctype, IfNoneMatch="*"))
         return digest.hexdigest()
 
     ranges = [(s, min(s + PART, size) - 1) for s in range(0, size, PART)]
@@ -176,9 +200,9 @@ def transfer(entry: dict, client, bucket: str | None, key: str | None) -> str:
                 digest.update(data)
                 parts.append({"PartNumber": len(parts) + 1, "ETag": tag})
         if bucket:
-            with_retries(key, lambda: client.complete_multipart_upload(
+            conditional(key, lambda: client.complete_multipart_upload(
                 Bucket=bucket, Key=key, UploadId=upload_id,
-                MultipartUpload={"Parts": parts}))
+                MultipartUpload={"Parts": parts}, IfNoneMatch="*"))
     except BaseException:
         if upload_id:
             try:
@@ -257,12 +281,19 @@ def main() -> int:
         entry = dict(states[c]["files"][rel])
         rel_key = None
         if copy:
-            base = data_key(c, rel)
-            fresh = not entry.get("mirrored_etag") and not entry.get("used_keys")
-            rel_key = next_key(c, rel, entry,
-                               fresh and key_free(client(), bucket, f"{prefix}/{base}"))
-        key = f"{prefix}/{rel_key}"
-        sha = transfer(entry, client(), bucket if copy else None, key if copy else None)
+            for rel_key in candidate_keys(c, rel, entry):
+                key = f"{prefix}/{rel_key}"
+                if not key_free(client(), bucket, key):
+                    continue
+                try:
+                    sha = transfer(entry, client(), bucket, key)
+                    break
+                except KeyTaken:
+                    continue
+            else:
+                raise RuntimeError(f"{rel}: every candidate key is taken")
+        else:
+            sha = transfer(entry, client(), None, None)
         if copy:
             got = client().head_object(Bucket=bucket, Key=key)["ContentLength"]
             if got != entry["size"]:

@@ -132,14 +132,24 @@ def request(method: str, url: str, **kwargs):
 
 
 def throttle_pause(r, attempt: int) -> float:
-    """Seconds to hold every request after a 429: doubling from 15 s, or
-    DLR's Retry-After if that is longer; at most 600."""
-    pause = 15 * 2 ** attempt
-    try:
-        pause = max(pause, float(r.headers.get("Retry-After", 0)))
-    except ValueError:
-        pass
-    return min(600, pause)
+    """Seconds to hold every request after a 429: doubling from 15 s up to
+    600 s, or DLR's Retry-After (seconds or an HTTP date) if that is longer."""
+    pause = min(600, 15 * 2 ** attempt)
+    after = (r.headers.get("Retry-After") or "").strip()
+    if after:
+        try:
+            asked = float(after)
+        except ValueError:
+            try:
+                asked = (parsedate_to_datetime(after) - datetime.now(timezone.utc)).total_seconds()
+            except (TypeError, ValueError):
+                asked = 0
+        pause = max(pause, asked)
+    return pause
+
+
+class RangeChanged(ValueError):
+    """A well-formed range answer for a file of another size: DLR replaced it."""
 
 
 def request_range(url: str, start: int, end: int, size: int,
@@ -167,8 +177,10 @@ def request_range(url: str, start: int, end: int, size: int,
                 else:
                     cr = r.headers.get("Content-Range", "")
                     m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", cr.strip())
-                    if not m or int(m[1]) != start or int(m[2]) != end or int(m[3]) != size:
-                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}/{size}")
+                    if not m or int(m[1]) != start or int(m[2]) != end:
+                        raise ValueError(f"Content-Range {cr!r} for bytes {start}-{end}")
+                    if int(m[3]) != size:
+                        raise RangeChanged(f"the file is {m[3]} bytes, the state has {size}")
                     length = r.headers.get("Content-Length")
                     if length is not None and length.strip() != str(want):
                         raise ValueError(f"Content-Length {length} for a {want}-byte range")

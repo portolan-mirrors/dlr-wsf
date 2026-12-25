@@ -51,7 +51,8 @@ class FakeS3:
         self.fail_part = fail_part
         self.lock = threading.Lock()
 
-    def put_object(self, Bucket, Key, Body, ContentType):
+    def put_object(self, Bucket, Key, Body, ContentType, IfNoneMatch=None):
+        assert IfNoneMatch == "*", "writes must be create-only"
         self.objects[Key] = bytes(Body)
 
     def create_multipart_upload(self, Bucket, Key, ContentType):
@@ -64,7 +65,9 @@ class FakeS3:
             self.parts[PartNumber] = bytes(Body)
         return {"ETag": f"p{PartNumber}"}
 
-    def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload):
+    def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload,
+                                  IfNoneMatch=None):
+        assert IfNoneMatch == "*", "writes must be create-only"
         numbers = [p["PartNumber"] for p in MultipartUpload["Parts"]]
         assert numbers == sorted(numbers) == list(range(1, len(numbers) + 1)), numbers
         assert [p["ETag"] for p in MultipartUpload["Parts"]] == [f"p{n}" for n in numbers]
@@ -133,18 +136,51 @@ except ValueError:
     check(True, "a failed part fails the copy")
 check(s3.aborted == ["k/big.tif"], "a failed part aborts the multipart upload")
 
-# Keys: the first copy keeps DLR's path; a replacement gets a new key.
+# Keys: the first copy keeps DLR's path; anything else gets a versioned key.
 rel = "https://download.geoservice.dlr.de/WSF2019/files/WSF2019_v1_0_0.tif"
-first = {"etag": "abc-1"}
-check(mirror_data.next_key("wsf-2019", rel, first, base_free=True)
-      == "wsf-2019/data/WSF2019_v1_0_0.tif",
-      "a first copy goes to the DLR path")
-replaced = {"etag": "def-2", "mirrored_etag": "abc-1"}
-check(mirror_data.next_key("wsf-2019", rel, replaced, base_free=True)
-      == "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif",
+
+
+def first_keys(entry, n=3):
+    out = []
+    for k in mirror_data.candidate_keys("wsf-2019", rel, entry):
+        out.append(k)
+        if len(out) == n:
+            return out
+    return out
+
+
+check(first_keys({"etag": "abc-1"}, 2) == ["wsf-2019/data/WSF2019_v1_0_0.tif",
+                                           "wsf-2019/data/v/abc-1/WSF2019_v1_0_0.tif"],
+      "a first copy tries DLR's path, then a versioned key")
+check(first_keys({"etag": "def-2", "mirrored_etag": "abc-1"}, 1)
+      == ["wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif"],
       "a replacement goes to a versioned key, leaving the published bytes in place")
+check(first_keys({"etag": "g-3", "used_keys": ["wsf-2019/data/v/g-3/WSF2019_v1_0_0.tif"]}, 1)
+      == ["wsf-2019/data/v/g-3-2/WSF2019_v1_0_0.tif"],
+      "a reappearing file with a used ETag key gets a new suffix")
 check(mirror_data.data_key("wsf-2019", rel, {"key": "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif"})
       == "wsf-2019/data/v/def-2/WSF2019_v1_0_0.tif", "the catalog names the recorded key")
+
+# Writes are create-only: a taken key raises KeyTaken.
+
+
+class Taken(Exception):
+    response = {"ResponseMetadata": {"HTTPStatusCode": 412}}
+
+
+class TakenS3(FakeS3):
+    def put_object(self, **kw):
+        assert kw.get("IfNoneMatch") == "*"
+        raise Taken()
+
+
+upstream.request_range = FakeDLR(small, "e1")
+try:
+    mirror_data.transfer(dict(entry, size=len(small)), TakenS3(), "b", "k/small.tif")
+    check(False, "a taken key is not overwritten")
+except mirror_data.KeyTaken:
+    check(True, "a taken key is not overwritten")
+upstream.request_range = real_range
 
 # The range reader rejects a wrong answer before reading the body.
 
@@ -199,14 +235,22 @@ for headers, what in (({"Content-Range": "bytes 0-9/99"}, "a wrong total size"),
         check(False, what + " is rejected")
     except ValueError:
         check(not hasattr(resp, "read_n"), what + " is rejected before the body is read")
-upstream.session = real_session
+calls = []
 
-# Keys: a never-copied file whose DLR path is taken in the bucket, or one
-# copied before (even if DLR removed it since), gets a versioned key.
-check(mirror_data.next_key("wsf-2019", rel, {"etag": "abc-1"}, base_free=False)
-      == "wsf-2019/data/v/abc-1/WSF2019_v1_0_0.tif", "a taken DLR path is not overwritten")
-check(mirror_data.next_key("wsf-2019", rel, {"etag": "g-3", "used_keys": ["x"]}, base_free=True)
-      == "wsf-2019/data/v/g-3/WSF2019_v1_0_0.tif", "a reappearing file gets a new key")
+
+class CountSess(Sess):
+    def get(self, url, **kw):
+        calls.append(url)
+        return Resp(206, {"Content-Range": "bytes 0-9/999", "ETag": '"e1"'}, b"q" * 10)
+
+
+upstream.session = lambda: CountSess(None)
+try:
+    mirror_data.get_range("https://x", "e1", 0, 9, 100)
+    check(False, "a changed total size is an upstream change")
+except mirror_data.ChangedUpstream:
+    check(len(calls) == 1, "a changed total size stops after one request, unretried")
+upstream.session = real_session
 
 if failures:
     raise SystemExit(f"FAILED: {len(failures)} check(s)")

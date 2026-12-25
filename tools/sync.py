@@ -187,6 +187,10 @@ def main(argv: list[str] | None = None) -> int:
                     and not fetch_thumbnail(c, upstream.load(path)):
                 fetch_overview(c, upstream.load(path))
                 subprocess.run([PY, str(ROOT / "tools" / "make_thumbnail.py"), c], check=True)
+            if (ROOT / "catalog" / c / "overview.tif").exists():
+                # An overview on disk is published: it must be the state's.
+                # (A metadata-only checkout has none, and needs none.)
+                fetch_overview(c, upstream.load(path))
             state = upstream.load(path)
             state["synced"] = now
             upstream.write_json(path, state)
