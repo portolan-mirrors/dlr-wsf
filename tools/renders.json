@@ -1,0 +1,51 @@
+{
+ "wsf-evolution": {
+  "": {
+   "colormap_name": "viridis",
+   "rescale": [
+    1985,
+    2015
+   ],
+   "nodata": 0,
+   "basis": "DLR's documented years, 1985-2015"
+  }
+ },
+ "wsf-3d": {
+  "BuildingArea": {
+   "colormap_name": "magma",
+   "rescale": [
+    -1083.3,
+    3498.0
+   ],
+   "nodata": 0,
+   "basis": "2nd to 98th percentile over built pixels (62 to 3498), lower bound lifted so 62 sits at 25% of the ramp"
+  },
+  "BuildingFraction": {
+   "colormap_name": "magma",
+   "rescale": [
+    -14.3,
+    47.0
+   ],
+   "nodata": 0,
+   "basis": "2nd to 98th percentile over built pixels (1 to 47), lower bound lifted so 1 sits at 25% of the ramp"
+  },
+  "BuildingHeight": {
+   "colormap_name": "magma",
+   "rescale": [
+    -49.3,
+    156.0
+   ],
+   "nodata": 0,
+   "basis": "2nd to 98th percentile over built pixels (2 to 156), lower bound lifted so 2 sits at 25% of the ramp"
+  },
+  "BuildingVolume": {
+   "colormap_name": "magma",
+   "rescale": [
+    -5556.7,
+    16726.1
+   ],
+   "nodata": 0,
+   "basis": "2nd to 98th percentile over built pixels (14 to 16726.1), lower bound lifted so 14 sits at 25% of the ramp"
+  }
+ }
+}

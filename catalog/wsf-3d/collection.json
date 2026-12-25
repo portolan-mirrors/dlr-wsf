@@ -568,8 +568,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 341309,
-      "file:checksum": "1220aaa092532ac7558d5188693aa2f7c80480c30ddf3651899e4ae2ed8cb9777e36"
+      "file:size": 352888,
+      "file:checksum": "12200e33137d1e20d4083cfa74f5285d5d5415ec3592cbeb49c5b306af379942f246"
     },
     "style": {
       "href": "./styles/default.json",
@@ -591,9 +591,9 @@
         "visual"
       ],
       "title": "Global overview, 0.012445 degree, built by this mirror",
-      "description": "DLR's WSF 3D global building height mosaic at one of its internal overview levels, in metres (stored value x 0.1), from 0 m (black) to 30 m and above (pale yellow) on the magma ramp; no building or nodata is transparent. A picture for maps: its pixels are colours, not heights; use the tiles or the mosaics for analysis.",
-      "file:size": 40217735,
-      "file:checksum": "1220cc01058c8c0cbba4a7bd69d44ab6f98db26caafb3bc7e43a002ef300cfadfba1",
+      "description": "DLR's WSF 3D global building height mosaic at one of its internal overview levels, in metres (stored value x 0.1): each pixel is the mean height over its area, buildings and empty land together. On the magma ramp from 0.2 m (purple, a quarter up the ramp) to 6.0 m and above (pale yellow), this grid's 2nd and 98th percentile over built pixels; no building or nodata is transparent. A picture for maps: its pixels are colours, not heights; use the tiles or the mosaics for analysis.",
+      "file:size": 40499418,
+      "file:checksum": "1220f19aff57cc5b980da8dae0d73acb7c9d81d8f978d799c8a9f4538cffa7e19c04",
       "start_datetime": "2011-01-01T00:00:00Z",
       "end_datetime": "2019-12-31T23:59:59Z",
       "proj:code": "EPSG:4326",
@@ -638,8 +638,8 @@
       ],
       "title": "Thumbnail",
       "description": "the Netherlands, Belgium and the Ruhr: the collection's global overview over Esri World Light Gray. Rendered by tools/make_thumbnail.py.",
-      "file:size": 181642,
-      "file:checksum": "1220a7f607186030279712eb75f1f0b1526529b415b69fd467456af74d7629ef8a78"
+      "file:size": 213424,
+      "file:checksum": "122073bc07fb7a5577c2d2d126eec2fbb44ef4d0a9b31cb5b5fa14e5e18b26649d43"
     },
     "readme-buildingarea": {
       "href": "https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/data/READMEs/README_BuildingArea.txt",

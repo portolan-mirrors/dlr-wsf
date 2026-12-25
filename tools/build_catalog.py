@@ -51,7 +51,30 @@ EXT = {k: f"https://stac-extensions.github.io/{v}/schema.json" for k, v in {
     "proj": "projection/v2.0.0", "file": "file/v2.1.0", "raster": "raster/v2.0.0",
     "classification": "classification/v2.0.0", "sci": "scientific/v1.0.0",
     "item_assets": "item-assets/v1.0.0", "contacts": "contacts/v1.0.0",
+    "render": "render/v2.0.0",
 }.items()}
+# Per-layer colormap and rescale for the year and building layers, measured by
+# tools/render_ranges.py: a browser draws an int16 or int32 COG only through
+# a render. The 0/255 WSF 2019 mask draws through its classification classes.
+RENDERS = json.loads((Path(__file__).resolve().parent / "renders.json").read_text())
+
+
+def item_renders(collection: str, slugs: dict[str, str]) -> dict:
+    """One single-band render per data asset (slug -> layer name), `default`
+    first: building height for WSF 3D, the years for WSF Evolution."""
+    out = {}
+    order = sorted(slugs, key=lambda s: (slugs[s] != "BuildingHeight", s))
+    for i, slug in enumerate(order):
+        r = RENDERS[collection][slugs[slug]]
+        layer = P.PRODUCTS[collection]["layers"][slugs[slug]]
+        unit = f" ({layer['unit']})" if layer.get("unit") else ""
+        render = {"title": f"{layer['title']}{unit}, {r['colormap_name']}",
+                  "assets": [slug], "colormap_name": r["colormap_name"],
+                  "rescale": [r["rescale"]], "nodata": r["nodata"]}
+        if i == 0:
+            out["default"] = render
+        out[slug] = render
+    return out
 # Subcatalog grouping: a block of BLOCK degrees holds cells of CELL degrees;
 # a cell holds the items (16 at most), under rashid's fan-out threshold of 20.
 BLOCK = 40
@@ -293,6 +316,8 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
                 band_fields(e["header"], meta))
             assets[f"{slug}-source"] = source_asset(e, f"{meta['title']} tile")
         bbox = clamp_bbox(first["bounds"])
+        renders = item_renders(collection, {
+            re.sub(r"(?<!^)(?=[A-Z])", "-", layer).lower(): layer for layer in layers})
     else:
         rel, e = files["tile"]
         hdr = e["header"]
@@ -304,6 +329,7 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
             title, desc = "Year of settlement detection (30 m), mirrored COG", prod["values"]
         assets["data"] = data_asset(collection, rel, e, title, f"Tile {tile}. DLR: {desc}", extra)
         assets["source"] = source_asset(e, "This tile")
+        renders = item_renders(collection, {"data": ""}) if collection == "wsf-evolution" else {}
         bbox = clamp_bbox(hdr["bounds"])
     assets.update(thumb_asset(files.get("thumb", (None, None))[1]))
     extra_links = []
@@ -316,6 +342,8 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
     exts = [PORTOLAN, EXT["proj"], EXT["file"], EXT["raster"]]
     if collection == "wsf-2019":
         exts.append(EXT["classification"])
+    if renders:
+        exts.append(EXT["render"])
     newest = max(e["last_modified"] for _, e in files.values())
     return {
         "type": "Feature",
@@ -334,6 +362,7 @@ def item_for(collection: str, tile: str, files: dict, depth: str, parent_title: 
             "gsd": prod["res_m"],
             "wsf:tile": tile,
             "wsf:source_updated": newest,
+            **({"renders": renders} if renders else {}),
         },
         "links": [
             {"rel": "root", "href": depth + "catalog.json", "type": "application/json",

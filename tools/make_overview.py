@@ -11,8 +11,9 @@ mosaic, so it costs a few hundred MB of reads and no pass over the tiles.
   share.
 - wsf-evolution: the year of settlement detection, 1985 to 2015, on a
   dark-to-bright ramp (viridis); 0 (no settlement) is transparent.
-- wsf-3d: building height in metres, 0 to 30 m and above, on a ramp
-  (magma); no buildings or nodata is transparent.
+- wsf-3d: building height in metres (each pixel the mean over its area), on
+  magma from a quarter up (the grid's 2nd percentile over built pixels) to
+  its 98th percentile; no buildings or nodata is transparent.
 
     python tools/make_overview.py wsf-2019
 
@@ -38,6 +39,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # Matplotlib's viridis and magma, 9 stops each (CC0), interpolated to 256.
 VIRIDIS = ["440154", "472d7b", "3b528b", "2c728e", "21918c", "28ae80", "5ec962",
            "addc30", "fde725"]
+# The share of magma below the lowest building: its first quarter is black
+# to deep purple, which reads as a hole on a dark basemap.
+LIFT = 0.25
 MAGMA = ["000004", "1c1044", "4f127b", "812581", "b5367a", "e55964", "fb8761",
          "fec287", "fcfdbf"]
 
@@ -88,16 +92,25 @@ def paint(collection: str, a: np.ndarray, nodata) -> tuple[np.ndarray, str, list
                  ("blue", "Viridis blue of the year"),
                  ("alpha", "255 where a year 1985-2015 is set, 0 elsewhere")]
     else:
+        # The overview level averages buildings with empty land, so its
+        # heights are a fraction of the full-resolution ones: the ramp spans
+        # this grid's own 2nd to 98th percentile over built pixels, with the
+        # lower bound lifted so the lowest sits at LIFT of magma, not black.
         valid = (a != nodata) & (a > 0) if nodata is not None else a > 0
         metres = a.astype(np.float32) * 0.1
+        p2, p98 = np.percentile(metres[valid], [2, 98])
+        lo = p2 - LIFT / (1 - LIFT) * (p98 - p2)
         lut = ramp(MAGMA, 256)
-        idx = np.clip(metres[valid] / 30 * 255, 0, 255).astype(np.int64)
+        idx = np.clip((metres[valid] - lo) / (p98 - lo) * 255, 0, 255).astype(np.int64)
         for k in range(3):
             rgba[k][valid] = lut[idx, k]
         rgba[3][valid] = 255
         desc = ("DLR's WSF 3D global building height mosaic at one of its internal overview "
-                "levels, in metres (stored value x 0.1), from 0 m (black) to 30 m and above "
-                "(pale yellow) on the magma ramp; no building or nodata is transparent. A "
+                "levels, in metres (stored value x 0.1): each pixel is the mean height over "
+                "its area, buildings and empty land together. On the magma ramp from "
+                f"{p2:.1f} m (purple, a quarter up the ramp) to {p98:.1f} m and above (pale "
+                "yellow), this grid's 2nd and 98th percentile over built pixels; no building "
+                "or nodata is transparent. A "
                 "picture for maps: its pixels are colours, not heights; use the tiles or the "
                 "mosaics for analysis.")
         notes = [("red", "Magma red of the height"), ("green", "Magma green of the height"),
