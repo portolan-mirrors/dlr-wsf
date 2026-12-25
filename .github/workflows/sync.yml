@@ -1,0 +1,278 @@
+name: sync
+
+# Keep the mirror current with DLR's download server.
+#
+# DLR released WSF 2019 and WSF Evolution on 2021-11-01 and WSF 3D on
+# 2023-02-15 (its dataset pages), and still edits files: the WSF 3D tiles
+# folder last changed on 2026-08-31 and a WSF 3D global mosaic on 2024-11-04.
+# A weekly run catches a new or replaced file within a week. The change signal
+# is DLR's directory listings (a handful of pages, plus the WSF 3D tile folders
+# whose date moved); a HEAD goes only to files whose listing date moved, and
+# the first run of each month HEADs every file, to catch a file overwritten in
+# place. A week with no change copies, builds and publishes nothing.
+#
+# A new or replaced file is copied byte for byte to the bucket and hashed
+# (tools/mirror_data.py, at most 30 GB per run), the overview and thumbnail of
+# a collection whose global mosaic changed are rebuilt, the whole tree is
+# regenerated and gated, then published: the catalog first, the state last. A
+# second job, with no cloud credentials, commits the tracked files the rebuild
+# rewrote. Every run then checks that main matches the publication and that
+# the documented queries run, and opens or closes the failure issue.
+
+on:
+  schedule:
+    - cron: "17 4 * * 3"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild every collection, even with unchanged listings"
+        type: boolean
+        default: false
+      full:
+        description: "HEAD every DLR file, not only those whose listing date moved"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Detect only: copy, build, publish and commit nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One writer at a time, shared with publish.yml.
+concurrency:
+  group: catalog-write
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # DLR throttles a client to a few MB/s; a 30 GB change takes hours.
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      new_products: ${{ steps.detect.outputs.new_products }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install tooling
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet -r requirements.txt 'rashid>=0.5.2,<0.6.0'
+          npm install --global stac-node-validator@2.0.0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin
+          gdalwarp --version
+
+      # Needed before the detect step: a changed file is copied to the bucket
+      # as it is hashed. A dry run copies nothing and gets no credentials.
+      - name: Assume the Source Cooperative write role
+        if: ${{ !inputs.dry_run }}
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::939788573396:role/source-coop-portolan-mirrors
+          role-session-name: ${{ github.event.repository.name }}-${{ github.run_id }}
+          aws-region: us-west-2
+
+      - name: Detect changes, copy them and rebuild
+        id: detect
+        env:
+          FORCE: ${{ inputs.force }}
+          FULL: ${{ inputs.full }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--from-published)
+          if [ "$FORCE" = "true" ]; then args+=(--force); fi
+          # The first scheduled run of a month HEADs every file.
+          if [ "$FULL" = "true" ] || [ "$(date -u +%-d)" -le 7 ]; then args+=(--full); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python tools/sync.py "${args[@]}"
+
+      # Overviews of unchanged collections are not on the runner; CI_LIGHT
+      # exempts their hrefs.
+      - name: Gate the rebuilt tree
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        env:
+          CI_LIGHT: "1"
+        run: python tests/run_all.py
+
+      # Saved before anything is published, so a failure after the publish
+      # still leaves the commit job (rerun from the run page) its files.
+      - name: Keep the rebuilt tracked files
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tracked-metadata
+          path: |
+            catalog/catalog.json
+            catalog/README.md
+            catalog/wsf-*/collection.json
+            catalog/wsf-*/README.md
+            catalog/wsf-*/styles/default.json
+            catalog/wsf-*/thumbnail.png
+            work/sync/summary.json
+          if-no-files-found: error
+
+      - name: Publish the catalog
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: python tools/publish.py --confirm
+
+      # Last: until this succeeds the next run sees the old state and
+      # rebuilds again, so a failure anywhere above is retried.
+      - name: Advance the sync state
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: python tools/publish_state.py --confirm
+
+  # Commits the tracked files the rebuild rewrote, on top of the current main.
+  # No cloud credentials here.
+  commit:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tracked-metadata
+          path: ${{ runner.temp }}/tracked
+
+      # The artifact was built by the generator at the sync's revision. If
+      # main changed the generator or the catalog since, copying it over
+      # would revert that change: stop, and let a sync with force rebuild
+      # from the current main.
+      - name: Commit
+        env:
+          SYNC_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          guard() {
+            changed=$(git diff --name-only "$SYNC_SHA" "$1" -- catalog tools requirements.txt)
+            if [ -n "$changed" ]; then
+              echo "main changed these since the sync's revision $SYNC_SHA:"
+              echo "$changed"
+              echo "run this workflow with force to rebuild from the current main"
+              exit 1
+            fi
+          }
+          guard HEAD
+          cp -r "$RUNNER_TEMP/tracked/catalog/." catalog/
+          git add catalog/catalog.json catalog/README.md \
+            catalog/wsf-*/collection.json catalog/wsf-*/README.md \
+            catalog/wsf-*/styles/default.json catalog/wsf-*/thumbnail.png
+          if git diff --cached --quiet; then
+            echo "tracked metadata unchanged"
+            exit 0
+          fi
+          summary=$(python3 -c "import json; d = json.load(open('$RUNNER_TEMP/tracked/work/sync/summary.json')); print('rebuilt: ' + ', '.join(d['rebuilt']))")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(sync): rebuild from DLR's download folders" -m "$summary"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            guard origin/main
+            git rebase origin/main
+          done
+          exit 1
+
+  # Every non-dry run, changed or not: the tree rebuilt from the published
+  # state must equal main, every tracked file's published copy must equal
+  # main, and the documented queries must run against the publication.
+  verify:
+    needs: [sync, commit]
+    if: always() && !inputs.dry_run && (needs.sync.result == 'success' || needs.sync.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install tooling
+        run: python -m pip install --quiet -r requirements.txt
+
+      - name: Compare the published state with main
+        run: |
+          python tools/build_catalog.py --from-published
+          drift=$(git status --porcelain --untracked-files=all -- catalog/)
+          if [ -n "$drift" ]; then
+            echo "$drift"
+            echo "main is behind the publication: rerun the commit job, or run this workflow with force"
+            exit 1
+          fi
+
+      - name: Compare the published files with main
+        run: python tools/compare_published.py
+
+      - name: Run the documented queries against the publication
+        run: python tests/test_doc_queries.py
+
+  # One open issue per failure streak, closed by the next clean run. A run
+  # that published a change, or saw a WSF collection in DLR's STAC that this
+  # catalog does not carry, also leaves a notice. Dry runs report nothing.
+  report:
+    needs: [sync, commit, verify]
+    if: always() && !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the sync issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.verify.result != 'success' }}
+          PUBLISHED: ${{ needs.sync.result == 'success' && needs.sync.outputs.changed == 'true' }}
+          NEW_PRODUCTS: ${{ needs.sync.outputs.new_products }}
+        run: |
+          set -euo pipefail
+          find_issue() {
+            gh issue list --state open --search "in:title \"$1\"" --json number,title \
+              --jq "map(select(.title == \"$1\")) | .[0].number // empty"
+          }
+          notice() {
+            number=$(find_issue "$1")
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$2"
+            else
+              gh issue create --title "$1" --body "$2"
+            fi
+          }
+          failure="Scheduled sync failed"
+          number=$(find_issue "$failure")
+          if [ "$FAILED" = "true" ]; then
+            notice "$failure" "The scheduled sync failed: $RUN_URL. See AGENTS.md (Sync) for what to check."
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "The sync and its checks passed again: $RUN_URL"
+          fi
+          if [ "$PUBLISHED" = "true" ]; then
+            notice "Sync published a change" "The sync copied DLR's changed files and republished: $RUN_URL. If DLR released a new version, check tools/products.py (citation, dates, docs) against DLR's dataset pages."
+          fi
+          if [ -n "$NEW_PRODUCTS" ]; then
+            notice "DLR lists a WSF collection this catalog does not carry" "DLR's STAC lists $NEW_PRODUCTS, which this catalog does not carry ($RUN_URL). Review it before adding a collection; then add it to KNOWN_DLR in tools/sync.py."
+          fi

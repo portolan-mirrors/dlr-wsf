@@ -28,47 +28,79 @@ Files between `ops-sync` markers are synced from [portolan-ops](https://github.c
 One canonical home per fact. If a value like a color, URL, or policy line exists in portolan-ops, link to it rather than copying it.
 <!-- ops-sync:end -->
 
-## This Repository
+# DLR World Settlement Footprint: git-backed Portolan mirror
 
-A template for a git-backed Portolan catalog. Repositories created from it
-inherit everything here, so a mistake in this file propagates.
+The tools and the tracked metadata of a Portolan catalog of DLR's World
+Settlement Footprint products (WSF 2019, WSF Evolution, WSF 3D), published to
+Source Cooperative at `s3://portolan-mirrors/dlr-wsf` and served at
+<https://data.source.coop/portolan-mirrors/dlr-wsf/catalog.json>. Tracking
+issue: [portolan-data#120](https://github.com/portolan-sdi/portolan-data/issues/120).
+Contact: nissim@radiant.earth.
 
-### The publish boundary
+### Why the GeoTIFFs are copied
 
-`catalog/` is the published catalog. Everything in it is published, and
-nothing outside it ever is. Do not move a file into `catalog/` to make it
-publish, and do not add a path outside `publish_dir` to `tools/publish.py`.
-The boundary is the only thing standing between a scratch file and a public
-bucket, and it holds because it is structural rather than a list of
-exclusions.
+DLR's server (`download.geoservice.dlr.de`) answers ranged GETs and serves
+valid COGs, but sends no CORS headers, so a browser cannot read them. The
+mirror copies every tile, global mosaic and README byte for byte to
+`<prefix>/<collection>/data/` (about 76 GB). The one exception is the WSF
+Evolution IDC score (575 GB): items link it in place with a `related` link.
 
-### Data never enters git
+### DLR throttles
 
-Never commit a GeoParquet, COG, PMTiles, Zarr, or COPC file. If a gate needs
-bytes to check, generate them in CI. Git keeps every version of a binary
-forever and deleting it later reclaims nothing.
+DLR answers HTTP 429 when one client sends too much: a header scan and a
+copy at once tripped it, and after a burst a client gets a few MB/s.
+`tools/upstream.py` paces every request (`DLR_RATE`, default 25 per second),
+caps connections (`DLR_CONNECTIONS`, default 16) and pauses every thread on a
+429. Do not raise these, and do not spread a copy over several machines to get
+around the limit. A first full copy from one machine takes hours.
 
-### The conformance allow-list
+### Edit the generator, not its output
 
-`ACCEPTED` in `tests/test_conformance.py` ships empty. Never add an entry
-without a matching row in `docs/conformance.md` giving the rule, where it
-fires, why it is accepted, and the issue tracking its removal.
+`tools/build_catalog.py` writes every STAC object, the collection and root
+`README.md` files, the subcatalog `README.md` and `AGENTS.md` files, and the
+styles; `tools/make_overview.py` and `tools/make_thumbnail.py` write the
+overviews and thumbnails. The collection and root `AGENTS.md` files are
+hand-written. DLR's statements (citations, licence, value meanings) live in
+`tools/products.py`, quoted from DLR's pages and READMEs. Item JSON, the
+subcatalogs, `items.parquet` and `overview.tif` are git-ignored: they are
+built and published, never committed.
 
-### Published agent guides
+### State
 
-Every claim in a `catalog/**/AGENTS.md` is either quoted from a source or
-measured from the data. An invented join key or column name produces a
-confident wrong answer that nothing downstream catches.
+`work/state/<collection>.json` holds every DLR file of a collection with its
+size, ETag, listing date, sha256, copy mark and GeoTIFF header; it is
+published at `sync/` in the bucket. `tools/build_catalog.py --from-published`
+rebuilds the tree from it, so a fresh clone needs no DLR request. Never
+hand-edit a state file.
 
-### The links back to this repository
+### Sync
 
-`catalog/catalog.json` ships a `vcs` link and an `issues` link. Both hrefs are
-setup placeholders, so `tests/test_setup.py` catches a half-edited repository.
-The Portolan spec recommends these two links for a git-backed catalog. See
-[git-backed catalogs](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md),
-which merged in August 2026.
+`.github/workflows/sync.yml` runs weekly: `tools/sync.py --from-published`
+re-lists DLR's folders, HEADs what moved (everything on the first run of a
+month), copies and hashes new or replaced files (at most 30 GB a run), rebuilds
+the overview of a collection whose mosaic changed, then publishes the catalog
+and the state. A failure opens the "Scheduled sync failed" issue: read the
+run log; a 429 storm means DLR throttled the runner, and the next run
+retries.
 
-Keep both hrefs absolute. The repository sits outside the published catalog,
-so a relative href resolves against the public base URL. Each placeholder
-holds a `://`, because `tests/test_links.py` treats an href without one as a
-path and looks for it on disk.
+### Publishing
+
+CI publishes with the org's OIDC role: `sync.yml` after a change upstream and
+`publish.yml` on every push to main. To publish by hand from the VM (the
+`source-coop-proxy` AWS profile runs `source-coop creds`):
+
+```bash
+env -u AWS_PROFILE .venv/bin/python tools/sync.py --via-proxy --max-copy-bytes 100e9
+env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy --confirm \
+  && env -u AWS_PROFILE .venv/bin/python tools/publish_state.py --via-proxy --confirm
+```
+
+`tools/publish.py` runs `tools/preflight.py` first, uploads only changed
+catalog files and never deletes. This repository does not use
+`portolan push`.
+
+### Validation
+
+`python3 tests/run_all.py` after a build. `tests/test_doc_queries.py` runs the
+documented queries (published URLs, or `DOCS_BASE=catalog` before a publish).
+Do not run `portolan check` with the data scope: it would read every tile.

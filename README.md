@@ -1,97 +1,74 @@
-# Portolan Catalog Template
+# DLR World Settlement Footprint (WSF): Portolan mirror
 
-A starting point for a [Portolan](https://www.portolan-sdi.org/) catalog whose
-metadata lives in git. Click **Use this template**, work through
-[SETUP.md](SETUP.md), and you have a repository whose CI validates every change
-before it publishes.
+[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/dlr-wsf/catalog.json) · [Source repository](https://github.com/portolan-mirrors/dlr-wsf) · [Report a problem](https://github.com/portolan-mirrors/dlr-wsf/issues) · [Hosting repository](https://source.coop/portolan-mirrors/dlr-wsf)
 
-**`catalog/` is the published catalog.** Everything in it is published.
-Everything outside it never is. That boundary is the whole publish contract,
-and `tools/publish.py` has no flag or config key that widens it.
+A git-backed [Portolan](https://www.portolan-sdi.org/) catalog of the German
+Aerospace Center's (DLR) World Settlement Footprint products, published at
+<https://data.source.coop/portolan-mirrors/dlr-wsf/catalog.json>:
 
-## Three kinds of file
+| Collection | What DLR says it is |
+|---|---|
+| `wsf-2019` | A 10 m binary mask of human settlements in 2019, from Sentinel-1 and Sentinel-2 |
+| `wsf-evolution` | The year a 30 m pixel was first detected as settled, 1985 to 2015, from Landsat-5 and Landsat-7 |
+| `wsf-3d` | Building area, fraction, height and volume at 90 m, from the WSF mask and TanDEM-X |
 
-| Kind | Where | Example |
-|---|---|---|
-| Tracked and published | inside `catalog/` | STAC JSON, `README.md`, `AGENTS.md`, thumbnails, logos |
-| Tracked, never published | outside `catalog/` | `tools/`, `tests/`, `docs/`, this README, `catalog.publish.yaml` |
-| Neither | gitignored | GeoParquet, COGs, PMTiles, credentials |
+Each collection has one STAC item per DLR tile, grouped by location, a
+stac-geoparquet item index (`items.parquet`), DLR's global mosaic, and a
+global overview COG for maps. Tracking issue:
+[portolan-data#120](https://github.com/portolan-sdi/portolan-data/issues/120).
 
-The data lives in object storage next to the published metadata. The
-repository references it by URL and never stores it.
+## Licence
+
+The data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), (c)
+DLR, as DLR's dataset pages
+([WSF 2019](https://geoservice.dlr.de/web/datasets/wsf_2019),
+[WSF Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo),
+[WSF 3D](https://geoservice.dlr.de/web/datasets/wsf_3d)) and ISO 19139
+records state. Each collection README gives the citation and attribution DLR
+asks for. The code in this repository is under the [LICENSE](LICENSE).
+
+## Where the bytes are
+
+DLR's download server serves valid cloud-optimized GeoTIFFs and answers
+ranged requests, but it sends no CORS headers, so a browser cannot read them.
+This mirror therefore copies the GeoTIFFs and READMEs byte for byte to Source
+Cooperative (about 76 GB), next to the catalog, and records the sha256 of
+each. Every item also links DLR's original as a `source` asset. The WSF
+Evolution Input Data Consistency score (575 GB) is too large to copy: items
+link it in place.
+
+## How this mirror stays current
+
+`.github/workflows/sync.yml` runs every Wednesday. It reads DLR's directory
+listings and sends a HEAD request only to the files whose listing date moved
+(every file on the first run of a month, to catch a file replaced in place).
+A new or replaced file is streamed from DLR to the bucket and hashed; a
+collection whose global mosaic changed gets a new overview and thumbnail;
+the tree is rebuilt, gated, and published (catalog first, state last); and a
+second job commits the rebuilt tracked files. A week with no change publishes
+nothing. Failures, published changes, and new WSF collections in DLR's own
+STAC each open or update an issue. The job uses the organisation's OIDC role
+and stores no secret. See [AGENTS.md](AGENTS.md) for the details.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `catalog/` | The published tree, synced 1:1 to object storage |
-| `catalog.publish.yaml` | Where it publishes, and under what public URL |
-| `tools/publish.py` | The sync. Dry run by default |
-| `tools/upload_data.py` | The data upload. Dry run by default |
-| `tests/` | The gates CI runs on every pull request |
-| `docs/conformance.md` | Any validator finding this catalog accepts, and why |
-| `SETUP.md` | The checklist. Delete it when you are done |
+| `catalog/` | The published tree. Item JSON, subcatalogs, `items.parquet` and `overview.tif` are generated and git-ignored |
+| `tools/upstream.py` | Lists DLR's folders, HEADs files, reads GeoTIFF headers |
+| `tools/mirror_data.py` | Streams DLR's files to the bucket and hashes them |
+| `tools/build_catalog.py` | Builds the tree from the states and `tools/products.py` |
+| `tools/make_overview.py`, `tools/make_thumbnail.py` | The overview COGs and thumbnails |
+| `tools/sync.py` | One sync run: detect, copy, rebuild |
+| `tools/publish.py`, `tools/publish_state.py` | Upload the catalog, then the state |
+| `tests/` | The gates: links, STAC, rashid, the item indexes, the documented queries |
 
-## Publish
-
-```bash
-python3 tools/publish.py            # dry run: what would change
-python3 tools/publish.py --confirm  # upload; needs AWS credentials
-```
-
-It never deletes. Removing a file from `catalog/` does not unpublish it, so
-delete the object yourself if that is what you meant.
-
-## Upload the data
-
-The data is too large for git, so it lives outside `catalog/`.
-`tools/upload_data.py` carries it to the same bucket prefix. Set `data_dir` in
-`catalog.publish.yaml` to the directory that holds it.
+## Build and check
 
 ```bash
-python3 tools/upload_data.py            # dry run: what would change
-python3 tools/upload_data.py --confirm  # upload; needs AWS credentials
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt 'rashid>=0.5.2,<0.6.0'
+.venv/bin/python tools/build_catalog.py --from-published
+.venv/bin/python tests/run_all.py
 ```
 
-Both scripts share one set of rules. `upload_data.py` imports the sentinel
-guard, the content types, the change detection, and the upload pool from
-`publish.py`. It changes one thing, the directory it walks. Only the suffixes
-in its allow-list upload, so staged scratch files stay out of the bucket.
-
-## Test
-
-```bash
-python3 tests/run_all.py
-```
-
-| Gate | What it checks |
-|---|---|
-| `test_setup.py` | Template placeholders are all edited, or all untouched |
-| `test_links.py` | Every relative link and asset href resolves |
-| `test_publish.py` | Nothing outside `catalog/` can be uploaded |
-| `test_upload_data.py` | Only staged files with an allowed suffix upload |
-| `test_stac_valid.py` | Valid STAC 1.1.0 and declared extensions, via `stac-node-validator` |
-| `test_conformance.py` | Portolan conformance, via `rashid` |
-
-Both validator gates fail when their tools are absent. CI installs both.
-For local runs, install them first (Node.js 22.12.0 or newer is required):
-
-```bash
-python -m pip install 'rashid>=0.5.2,<0.6.0'
-npm install --global stac-node-validator@2.0.0
-```
-
-## What this template does not decide
-
-How a published catalog points back at the repository that maintains it. Three
-encodings are in use across real catalogs and none is standardized, so this
-template ships none of them rather than freezing one in by default. The
-tradeoffs are in
-[portolan-spec#145](https://github.com/portolan-sdi/portolan-spec/issues/145)
-and in the
-[git-backed catalogs guidance](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md).
-
-## License
-
-Apache-2.0, covering the tooling in this repository. The data you catalog
-carries its own license, which belongs in `catalog/README.md`.
+Contact: nissim@radiant.earth.

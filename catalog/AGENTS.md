@@ -1,37 +1,88 @@
-# AGENTS.md — Example Catalog
+# Agent guide: DLR World Settlement Footprint (WSF)
 
 Guidance for AI agents and automated clients working with this catalog.
 
 **One rule survives every edit to this file.** Every claim here is either quoted
 from a source or measured from the data. If you cannot point at where a fact
-came from, it does not belong in this file. An agent acting on an invented join
-key or an invented column name produces a confident wrong answer, and nothing
-downstream catches it.
+came from, it does not belong in this file.
 
 ## What this catalog holds
 
-TODO(setup): the collections, and what each one covers. Name the public root
-URL so a client that arrived here by another route can orient itself.
+The root is `https://data.source.coop/portolan-mirrors/dlr-wsf/catalog.json`.
+It holds three collections, one per DLR product:
+
+| Collection | Item asset keys | Values (DLR's READMEs) |
+|---|---|---|
+| [`wsf-2019`](wsf-2019/AGENTS.md) | `data`, `source`, `thumbnail` | 255 settlement, 0 everything else |
+| [`wsf-evolution`](wsf-evolution/AGENTS.md) | `data`, `source`, `thumbnail` | 1985 to 2015, the estimated year of settlement detection; 0 is no data |
+| [`wsf-3d`](wsf-3d/AGENTS.md) | `building-area`, `building-fraction`, `building-height`, `building-volume`, each with a `-source`, and `thumbnail` | m², %, m (stored x 10 as Int16), m³ |
+
+Each collection has an item per DLR tile, a stac-geoparquet item index at
+`<collection>/items.parquet`, DLR's global mosaic as collection assets
+(`global`, or `global-building-*` in `wsf-3d`), and `overview.tif`, an RGBA
+picture for maps. The subcatalogs (`n30e000/n38e016/...`) only group items by
+location: query `items.parquet` instead of crawling them.
 
 ## How to read it
 
-TODO(setup): one worked query per format you publish, each one run against the
-published files before it was written down.
+Find the tiles of an area in the item index, then read windows of their COGs.
+Every `data` href is on `data.source.coop`, which serves CORS and range
+requests, so DuckDB, GDAL, rasterio and browsers all read it:
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT collection, count(*) AS tiles
+FROM read_parquet([
+  'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet',
+  'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-evolution/items.parquet',
+  'https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/items.parquet'
+], union_by_name = true)
+GROUP BY collection
+ORDER BY collection;
+```
+
+Each collection guide has a worked area query and a pixel recipe.
 
 ## Join keys
 
-TODO(setup): the columns that join collections to each other, and their types.
-State which side is unique. If no two collections join, say that instead.
+- `wsf-2019` and `wsf-evolution` use the same 2 x 2 degree tiles, named by
+  their lower-left corner (DLR README): `WSF2019_v1_12_18` and
+  `WSFevolution_v1_12_18` cover the same ground. Join on `wsf:tile` after
+  stripping the prefix, or on `geometry`.
+- `wsf-3d` tiles are 1 x 1 degree, named by their upper-left and lower-right
+  corners (`WSF3D_V02_e000_n15_e001_n14`). They do not share a key with the
+  other two: join on geometry.
+- The root links the [GHSL catalog](https://data.source.coop/nlebovits/ghsl/catalog.json)
+  (`rel: related`), the European Commission's independent settlement layers.
+  Nothing in this catalog keys into it.
 
 ## Quirks that produce silently wrong answers
 
-TODO(setup): the traps. A projection that is not WGS84, so lengths come out in
-feet. A column whose name differs from the one the source documentation uses. A
-category field with inconsistent casing. A geometry column that GDAL names
-`geometry_bbox` where the query you copied says `bbox`. These are the entries
-that earn this file, so write them as you find them.
+- **Tiles overlap.** DLR's 2 x 2 degree tiles carry "an extra buffer of 0.1
+  degree to avoid any discontinuity between neighbour tiles" (DLR README). A
+  sum over several tiles counts the overlap twice: clip each tile to its own
+  2 x 2 degrees (its lower-left corner is in the name), or read one global
+  mosaic instead.
+- **Pixels are degrees, not metres.** Everything is EPSG:4326. A pixel's area
+  shrinks with the cosine of the latitude; multiply by it before you add up
+  areas (the `wsf-2019` guide shows how).
+- **WSF 3D widens its pixels towards the poles.** DLR: "The latitude
+  resolution is decreased in multiple steps when moving towards the poles". Read
+  each tile's `proj:transform`; the pixel width is not the same in every tile.
+- **WSF 3D height is scaled.** "The building height is provided in meter with
+  a gain factor of 0.1" (DLR README): divide the stored value by 10. The asset
+  carries `raster:scale` 0.1.
+- **WSF 3D `tiles/` is partial.** DLR's tile folder holds only some 1 x 1
+  degree tiles; the four global mosaics cover the world. Count the items with
+  the query above before you assume a tile exists.
+- **DLR's originals have no CORS.** The `source` assets and the IDC score links
+  point at `download.geoservice.dlr.de`, which a browser cannot read. Use them
+  from Python, R or GDAL, and stay slow: DLR answers HTTP 429 to a client that
+  sends too much.
+- **The overviews are pictures.** `overview.tif` holds colours, not data
+  values. Use the tiles or the mosaics for analysis.
 
 ## Structure
 
-Assets and structural links resolve relative to the object that carries them.
-Catalogs here carry no `self` link, so a client tracks its own location.
+Structural links are relative. The root carries an absolute `self` link.
+Item rows in `items.parquet` carry absolute links, including `self`.
