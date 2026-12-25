@@ -4,6 +4,21 @@
 
 DLR's [WSF 2019](https://geoservice.dlr.de/web/datasets/wsf_2019) is a 10 m resolution binary mask outlining the extent of human settlements globally derived by means of 2019 multitemporal Sentinel-1 and Sentinel-2 imagery. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. The item `wsf-2019-global` carries DLR's global mosaic. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.
 
+The collection has 5,138 tile items and one global item; this mirror holds 38.1 GB of its files.
+
+## Quickstart
+
+The tile that covers Dhaka, from the item index (DuckDB with the spatial extension):
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT id, assets."data".href AS href
+FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-2019/items.parquet')
+WHERE ST_Contains(geometry, ST_Point(90.4, 23.8)) AND id NOT LIKE '%-global';
+```
+
+Open the href with GDAL, rasterio or a COG viewer; the [agent guide](AGENTS.md) has worked recipes and the quirks to know first.
+
 ## Licence and citation
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as DLR's [dataset page](https://geoservice.dlr.de/web/datasets/wsf_2019) and its [ISO 19139 record](https://geoservice.dlr.de/catalogue/srv/api/records/cbc6cb05-1245-41f9-a866-051119441187/formatters/xml) state. Attribution, as DLR gives it: "Copyright DLR (2021)". DLR's records add: "DLR not liable for damage resulting from use."
@@ -41,7 +56,7 @@ Every item lists its own files: the mirrored COG (`data` role), DLR's original (
 ## Provenance
 
 - Source: [WSF 2019 on the DLR EOC Geoservice](https://geoservice.dlr.de/web/datasets/wsf_2019), files from [https://download.geoservice.dlr.de/WSF2019/files/](https://download.geoservice.dlr.de/WSF2019/files/).
-- DLR's server answers ranged GETs but sends no CORS headers (measured 2026-12-25), so a browser cannot read its files. The mirror copies each GeoTIFF and README byte for byte to this bucket, which serves CORS; checksums are sha256 of the streamed bytes.
+- The GeoTIFFs and READMEs here are byte-for-byte copies of DLR's, with the sha256 of the streamed bytes; the [catalog README](../README.md#provenance) says why they are copied.
 - The tree, the item index and the overview are rebuilt by [tools/](https://github.com/portolan-mirrors/dlr-wsf/tree/main/tools); `updated` in collection.json is the time of the last sync that changed something, and `wsf:source_updated` the newest Last-Modified among DLR's files.
 
 Questions about the data: mattia.marconcini@dlr.de (DLR). Questions about this mirror: nissim@radiant.earth, or open an issue in the repository.

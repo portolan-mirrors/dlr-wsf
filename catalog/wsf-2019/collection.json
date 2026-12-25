@@ -533,8 +533,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "Every item of this collection, one row per tile. Query this rather than crawling the item JSON.",
-      "file:size": 884884,
-      "file:checksum": "12207d067a0aff14db66da1063980610b3f3103e01486752bff2da651f0997fe33e7"
+      "file:size": 884906,
+      "file:checksum": "1220aad308f926c0e9fda24eef2641437315334fed152d112cbb8bfbdd708f2680f0"
     },
     "style": {
       "href": "./styles/default.json",
@@ -545,8 +545,8 @@
       ],
       "title": "Global overview over a grey basemap",
       "description": "A MapLibre style that draws overview.tif over Esri World Light Gray, for browsers and map viewers.",
-      "file:size": 1083,
-      "file:checksum": "1220ccd3a91e0ab8650fbf03f9cc01c5062633aa26dad4ef4f9fb3064badf29bb0e5"
+      "file:size": 1074,
+      "file:checksum": "1220f64fb7a5db29548ace3b5abc94b589504b3dbcba450c415d153ab14faa268547"
     },
     "overview": {
       "href": "./overview.tif",

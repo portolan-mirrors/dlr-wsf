@@ -259,8 +259,9 @@ def thumb_asset(e: dict | None) -> dict:
     return {"thumbnail": {"href": e["url"], "type": kind, "roles": ["thumbnail"],
                           "title": "Tile thumbnail by DLR (linked in place)",
                           "description": ("DLR's own preview image of this tile, on DLR's "
-                                          "server (no CORS headers, so a browser may not "
-                                          "show it)."), **file_fields(e)}}
+                                          "server. Without CORS headers a browser can show "
+                                          "it, but a script cannot read its pixels."),
+                          **file_fields(e)}}
 
 
 def tiles_of(collection: str, state: dict) -> dict[str, dict[str, tuple[str, dict]]]:
@@ -676,7 +677,7 @@ def style_for(collection: str) -> dict:
     return {
         "version": 8,
         "name": f"{prod['title']}: overview",
-        "metadata": {"portolan:description": (
+        "metadata": {"description": (
             "The collection's global overview COG (its RGBA pixels, see the overview asset's "
             "description) over a light grey basemap. Needs maplibre-cog-protocol for cog:// "
             "sources.")},
@@ -695,6 +696,39 @@ def style_for(collection: str) -> dict:
     }
 
 
+def idc_stats(state: dict) -> tuple[int, float]:
+    """Tile count and GB of the IDC score files the state lists."""
+    idc = [e for _, e in upstream.live(state) if e["role"] == "idc"]
+    return len(idc), sum(e["size"] for e in idc) / 1e9
+
+
+# A point inside an existing tile of each collection, for the README quickstart.
+QUICKSTART = {"wsf-2019": (90.40, 23.80, "Dhaka"), "wsf-evolution": (31.24, 30.04, "Cairo"),
+              "wsf-3d": (9.50, 47.60, "Lake Constance")}
+
+
+def quickstart(collection: str, state: dict) -> list[str]:
+    tiles = tiles_of(collection, state)
+    mirrored = sum(e["size"] for _, e in upstream.live(state) if e["kind"] == "copy")
+    lon, lat, place = QUICKSTART[collection]
+    key = "building-height" if collection == "wsf-3d" else "data"
+    return [
+        f"The collection has {len(tiles):,} tile items and one global item; this mirror holds "
+        f"{mirrored / 1e9:.1f} GB of its files.", "",
+        "## Quickstart", "",
+        f"The tile that covers {place}, from the item index (DuckDB with the spatial "
+        "extension):", "",
+        "```sql",
+        "INSTALL spatial; LOAD spatial;",
+        f"SELECT id, assets.\"{key}\".href AS href",
+        f"FROM read_parquet('{PUBLIC}/{collection}/items.parquet')",
+        f"WHERE ST_Contains(geometry, ST_Point({lon}, {lat})) AND id NOT LIKE '%-global';",
+        "```", "",
+        "Open the href with GDAL, rasterio or a COG viewer; the [agent guide](AGENTS.md) has "
+        "worked recipes and the quirks to know first.", "",
+    ]
+
+
 def collection_readme(collection: str, coll: dict, state: dict) -> str:
     prod = P.PRODUCTS[collection]
     rows = []
@@ -708,6 +742,7 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
     lines = [
         f"# {prod['title']}", "", nav_line(f"{collection}/collection.json"), "",
         coll["description"], "",
+        *quickstart(collection, state),
         "## Licence and citation", "",
         f"[CC BY 4.0]({P.LICENSE_URL}), as DLR's [dataset page]({prod['page']}) and its "
         f"[ISO 19139 record]({prod['iso']}) state. Attribution, as DLR gives it: "
@@ -743,17 +778,17 @@ def collection_readme(collection: str, coll: dict, state: dict) -> str:
         "## Provenance", "",
         f"- Source: [{prod['short']} on the DLR EOC Geoservice]({prod['page']}), files from "
         f"[{upstream.HOST}/{prod['dlr_dir']}]({upstream.HOST}/{prod['dlr_dir']}).",
-        "- DLR's server answers ranged GETs but sends no CORS headers (measured "
-        "2026-12-25), so a browser cannot read its files. The mirror copies each GeoTIFF and "
-        "README byte for byte to this bucket, which serves CORS; checksums are sha256 of the "
-        "streamed bytes.",
+        "- The GeoTIFFs and READMEs here are byte-for-byte copies of DLR's, with the sha256 "
+        "of the streamed bytes; the [catalog README](../README.md#provenance) says why they "
+        "are copied.",
         "- The tree, the item index and the overview are rebuilt by "
         "[tools/](https://github.com/portolan-mirrors/dlr-wsf/tree/main/tools); "
         "`updated` in collection.json is the time of the last sync that changed something, "
         "and `wsf:source_updated` the newest Last-Modified among DLR's files.",
     ]
     if collection == "wsf-evolution":
-        lines.append("- The IDC score (5,138 tiles, 575 GB) is linked in place on DLR's "
+        n, gb = idc_stats(state)
+        lines.append(f"- The IDC score ({n:,} tiles, {gb:.0f} GB) is linked in place on DLR's "
                      "server, from a `related` link on each item: copying it is over this "
                      "mirror's upload budget. It is range-readable but sends no CORS headers, "
                      "so read it from Python, R or GDAL, not a browser. Its bands are "
@@ -779,6 +814,8 @@ def root_catalog(updated: str) -> dict:
          "title": "Catalog README"},
         {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
          "title": "Catalog agent guide"},
+        {"rel": "icon", "href": "./icon.png", "type": "image/png",
+         "title": "Catalog icon: settlement pixels of WSF 2019"},
         *[{"rel": "child", "href": f"./{c}/collection.json", "type": "application/json",
            "title": P.PRODUCTS[c]["title"]} for c in upstream.COLLECTIONS],
         {"rel": "related", "href": GHSL, "type": "application/json",
@@ -803,7 +840,8 @@ def root_catalog(updated: str) -> dict:
     }
 
 
-def root_readme() -> str:
+def root_readme(states: dict) -> str:
+    n, gb = idc_stats(states["wsf-evolution"])
     rows = "\n".join(
         f"| [{P.PRODUCTS[c]['title']}]({BROWSER}{PUBLIC.split('://', 1)[1]}/{c}/collection.json) "
         f"| [README](./{c}/README.md) · [agent guide](./{c}/AGENTS.md) | "
@@ -821,9 +859,11 @@ def root_readme() -> str:
         f"- Producer: {P.PRODUCER['name']}. Original files: "
         f"[download.geoservice.dlr.de]({upstream.HOST}/WSF2019/files/) (the `WSF2019`, "
         "`WSF_EVO` and `WSF3D` folders).",
-        "- DLR's server sends no CORS headers, so this mirror hosts byte-for-byte copies of "
-        "the GeoTIFFs on Source Cooperative. The one exception is the WSF Evolution IDC score "
-        "(575 GB), linked in place.",
+        "- DLR's server serves valid cloud-optimized GeoTIFFs and answers ranged GETs, but "
+        "sends no CORS headers (measured 2026-12-25), so a browser cannot read them. This "
+        "mirror therefore hosts byte-for-byte copies of the GeoTIFFs and READMEs on Source "
+        "Cooperative, which serves CORS. The one exception is the WSF Evolution IDC score "
+        f"({n:,} tiles, {gb:.0f} GB), linked in place.",
         f"- Related: the [GHSL catalog]({GHSL}), the European Commission's Global Human "
         "Settlement Layer, an independent settlement product.",
         "- Maintained at https://github.com/portolan-mirrors/dlr-wsf; a weekly job checks "
@@ -883,7 +923,7 @@ def build(from_published: bool = False) -> None:
         print(f"{c}: {len(rows)} items in {len(blocks)} blocks", flush=True)
     updated = max(s["synced"] for s in states.values())
     dump(CATALOG / "catalog.json", root_catalog(updated))
-    write_text(CATALOG / "README.md", root_readme())
+    write_text(CATALOG / "README.md", root_readme(states))
 
 
 def main() -> int:

@@ -2,7 +2,7 @@
   "version": 8,
   "name": "World Settlement Footprint (WSF) Evolution 1985-2015: overview",
   "metadata": {
-    "portolan:description": "The collection's global overview COG (its RGBA pixels, see the overview asset's description) over a light grey basemap. Needs maplibre-cog-protocol for cog:// sources."
+    "description": "The collection's global overview COG (its RGBA pixels, see the overview asset's description) over a light grey basemap. Needs maplibre-cog-protocol for cog:// sources."
   },
   "sources": {
     "basemap": {

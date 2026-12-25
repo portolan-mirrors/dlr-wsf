@@ -4,6 +4,21 @@
 
 DLR's [WSF 3D](https://geoservice.dlr.de/web/datasets/wsf_3d) is detailed quantification of the average height, total volume, total area and the fraction of buildings at 90 m resolution at a global scale. One item per DLR tile, grouped by location; each item's GeoTIFF is a byte-for-byte, CORS-enabled copy of DLR's cloud-optimized GeoTIFF, and the original is linked as a `source` asset. DLR's `tiles/` folder holds only some 1 x 1 degree tiles; the four global mosaics, on the item `wsf-3d-global`, cover the world. `items.parquet` indexes every item, and `overview.tif` is a global overview for maps. Read the [agent guide](AGENTS.md) before you query.
 
+The collection has 453 tile items and one global item; this mirror holds 11.9 GB of its files.
+
+## Quickstart
+
+The tile that covers Lake Constance, from the item index (DuckDB with the spatial extension):
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT id, assets."building-height".href AS href
+FROM read_parquet('https://data.source.coop/portolan-mirrors/dlr-wsf/wsf-3d/items.parquet')
+WHERE ST_Contains(geometry, ST_Point(9.5, 47.6)) AND id NOT LIKE '%-global';
+```
+
+Open the href with GDAL, rasterio or a COG viewer; the [agent guide](AGENTS.md) has worked recipes and the quirks to know first.
+
 ## Licence and citation
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as DLR's [dataset page](https://geoservice.dlr.de/web/datasets/wsf_3d) and its [ISO 19139 record](https://geoservice.dlr.de/catalogue/srv/api/records/5d125fc9-7cf6-45a7-901a-3cdba013dad0/formatters/xml) state. Attribution, as DLR gives it: "Copyright DLR (year of production)". DLR's records add: "DLR not liable for damage resulting from use."
@@ -51,7 +66,7 @@ Every item lists its own files: the mirrored COG (`data` role), DLR's original (
 ## Provenance
 
 - Source: [WSF 3D on the DLR EOC Geoservice](https://geoservice.dlr.de/web/datasets/wsf_3d), files from [https://download.geoservice.dlr.de/WSF3D/files/](https://download.geoservice.dlr.de/WSF3D/files/).
-- DLR's server answers ranged GETs but sends no CORS headers (measured 2026-12-25), so a browser cannot read its files. The mirror copies each GeoTIFF and README byte for byte to this bucket, which serves CORS; checksums are sha256 of the streamed bytes.
+- The GeoTIFFs and READMEs here are byte-for-byte copies of DLR's, with the sha256 of the streamed bytes; the [catalog README](../README.md#provenance) says why they are copied.
 - The tree, the item index and the overview are rebuilt by [tools/](https://github.com/portolan-mirrors/dlr-wsf/tree/main/tools); `updated` in collection.json is the time of the last sync that changed something, and `wsf:source_updated` the newest Last-Modified among DLR's files.
 
 Questions about the data: wsf3d@dlr.de (DLR). Questions about this mirror: nissim@radiant.earth, or open an issue in the repository.

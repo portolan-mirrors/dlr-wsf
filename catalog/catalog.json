@@ -33,6 +33,12 @@
       "title": "Catalog agent guide"
     },
     {
+      "rel": "icon",
+      "href": "./icon.png",
+      "type": "image/png",
+      "title": "Catalog icon: settlement pixels of WSF 2019"
+    },
+    {
       "rel": "child",
       "href": "./wsf-2019/collection.json",
       "type": "application/json",

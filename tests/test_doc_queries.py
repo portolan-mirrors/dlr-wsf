@@ -5,7 +5,8 @@ an empty result.
 The docs under catalog/ are the only copy of the queries: this reads them
 from the Markdown. SQL runs in DuckDB (with httpfs and spatial), Python in a
 subprocess with this interpreter. A fence preceded by ``<!-- no-rows -->``
-may return no rows.
+may return no rows. A Python fence followed by "On <date> this printed `...`"
+must print exactly that (whitespace aside).
 
     python tests/test_doc_queries.py              # against the published URLs
     DOCS_BASE=catalog python tests/test_doc_queries.py   # before publishing
@@ -59,6 +60,11 @@ def run_sql(code: str) -> list:
     return result
 
 
+# A stated result after a Python fence: "this printed `...`" (it may wrap).
+STATED = re.compile(r"\A\s*On \d{4}-\d{2}-\d{2} this printed `([^`]+)`")
+LAST_STDOUT = [""]
+
+
 def run_python(code: str) -> int:
     # A reader's AWS setup must not matter: the recipes read a public bucket.
     # Run them with a profile that does not exist and keys that are not valid.
@@ -70,6 +76,7 @@ def run_python(code: str) -> int:
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip().splitlines()[-1] if proc.stderr else "failed")
     print("    " + proc.stdout.strip()[:300])
+    LAST_STDOUT[0] = proc.stdout
     return len(proc.stdout.strip().splitlines())
 
 
@@ -86,6 +93,10 @@ for path in docs():
                 rows = len(result)
             else:
                 rows = run_python(code)
+                stated = STATED.match(path.read_text()[m.end():])
+                if stated and " ".join(stated[1].split()) != " ".join(LAST_STDOUT[0].split()):
+                    failures.append(f"{where}: printed {LAST_STDOUT[0].strip()!r}, the doc "
+                                    f"states {' '.join(stated[1].split())!r}")
         except Exception as exc:  # noqa: BLE001 - report every failing fence
             failures.append(f"{where}: {exc}")
             continue
