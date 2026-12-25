@@ -5,7 +5,7 @@ One run:
 1. Load the states the published catalog was built from (``--from-published``,
    as CI does: the bucket's ``sync/`` folder), or the local ``work/state/``.
 2. Re-list DLR's folders (tools/upstream.py) and HEAD the files whose listing
-   date moved, or every file with ``--full`` (about 17,000 requests, paced to
+   date moved, or every file with ``--full`` (about 28,000 requests, paced to
    DLR's rate limit). A new, replaced or removed file shows up as a new ETag,
    a new name or a missing name.
 3. Read the GeoTIFF header of each new or replaced file, then copy and hash
